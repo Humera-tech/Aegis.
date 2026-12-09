@@ -1,6 +1,6 @@
 """Deterministic 2D grid simulator: executes a plan step by step.
 
-Movement is the verifier's own flight model (verifier/trace_builder.line_sweep, imported, not
+Movement is the verifier's own flight model (verifier/trace_builder.remaining_path, imported, not
 copied): one tick per cell of the straight-line staircase, with corner-touched cells reported.
 With no events and drain multiplier 1.0, the simulated states are exactly the states of
 build_trace(plan): tested in tests/unit/test_simulation.py.
@@ -17,7 +17,7 @@ from typing import Sequence
 from aegis.core.plan import Action, ActionType, Plan
 from aegis.core.state import DroneConfig, State, StateStatus
 from aegis.simulation.base import Simulator, TickRecord, World
-from aegis.verifier.trace_builder import line_sweep
+from aegis.verifier.trace_builder import ActionPath, HeadProgress, remaining_path
 
 
 class GridSimulator(Simulator):
@@ -85,6 +85,17 @@ class GridSimulator(Simulator):
     def history(self) -> list[TickRecord]:
         return list(self._history)
 
+    @property
+    def head_progress(self) -> HeadProgress | None:
+        if not self._remaining or self._phase not in ("fly", "arrive", "inspect"):
+            return None
+        return HeadProgress(leg=tuple(self._leg) if self._phase == "fly" else (), phase=self._phase)
+
+    def remaining_path(self) -> list[ActionPath]:
+        """Exactly what the rest of the flight will be, from the current tick (the same function
+        the verifier replays with, so the monitor's re-check sees these cells and no others)."""
+        return remaining_path(self._state.position, self._remaining, self.head_progress)
+
     def set_world(self, world: World) -> None:
         self._world = world
 
@@ -140,11 +151,13 @@ class GridSimulator(Simulator):
     # ------------------------------------------------------------------ internals
 
     def _start_head(self) -> None:
-        """(Re)start the head action from the current cell, exactly as build_trace would replay it."""
+        """Start the head action from the current cell: its path comes from remaining_path, the
+        function build_trace replays with."""
         if not self._remaining:
             self._leg, self._phase = [], "idle"
             return
-        self._leg = line_sweep(self._state.position, self._remaining[0].waypoint)
+        path = remaining_path(self._state.position, self._remaining[:1])[0]
+        self._leg = list(path.cells)
         self._phase = "fly" if self._leg else "arrive"
 
     def _drain(self, nominal: float) -> float:
