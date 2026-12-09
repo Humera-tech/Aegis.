@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+from typing import Sequence
+
 from aegis.core.grid import Grid, Position
-from aegis.core.plan import ActionType, Plan
+from aegis.core.plan import Action, ActionType, Plan
 from aegis.core.state import DroneConfig, State, StateStatus
 from aegis.core.trace import ExecutionTrace
 
@@ -55,12 +58,80 @@ def line_cells(start: Position, end: Position) -> list[Position]:
     return [cell for cell, _ in line_sweep(start, end)]
 
 
+Sweep = tuple[tuple[Position, tuple[Position, ...]], ...]
+
+
+@dataclass(frozen=True)
+class HeadProgress:
+    """How far the drone has got through the FIRST remaining action, mid-mission.
+
+    leg:   the cells (with corner-touched cells) of that action's ORIGINAL straight line that are
+           still to be flown, in order; empty once the drone is on the waypoint.
+    phase: "fly"     cells of `leg` are still to be flown;
+           "arrive"  on the waypoint, the zero-length arrival tick is still to come;
+           "inspect" arrived, only the inspection tick is left.
+    """
+
+    leg: Sweep = ()
+    phase: str = "fly"
+
+    def __post_init__(self):
+        if self.phase not in ("fly", "arrive", "inspect"):
+            raise ValueError(f"unknown head phase {self.phase!r}")
+        if (self.phase == "fly") != bool(self.leg):
+            raise ValueError("phase 'fly' needs leg cells, and only 'fly' may have them")
+
+
+@dataclass(frozen=True)
+class ActionPath:
+    """What executing one action from a given point will produce, tick by tick."""
+
+    cells: Sweep          # cells flown, one tick each
+    arrive_tick: bool     # a zero-length ARRIVED tick (the drone is already on the waypoint)
+    inspect: bool         # an INSPECTING tick at the end
+
+    @property
+    def end(self) -> Position | None:
+        return self.cells[-1][0] if self.cells else None
+
+
+def fresh_path(position: Position, action: Action) -> ActionPath:
+    """The path of `action` started from `position`: a straight line to its waypoint."""
+    cells = tuple(line_sweep(position, action.waypoint))
+    return ActionPath(cells=cells, arrive_tick=not cells, inspect=action.type == ActionType.INSPECT)
+
+
+def remaining_path(position: Position, actions: Sequence[Action], head: HeadProgress | None = None) -> list[ActionPath]:
+    """THE "remaining path from here", shared by the simulator (what it will fly) and the verifier
+    (what the runtime monitor checks), so the two cannot disagree.
+
+    - Without `head` every action starts fresh: action 0 is a straight line from `position`.
+    - With `head` (the drone is part-way through action 0), action 0 is the REST OF ITS ORIGINAL
+      LEG (head.leg), then its pending arrival / inspection; it is never re-drawn from the
+      drone's current cell, which could cut a different corner than the drone actually flies.
+    Later actions are straight lines from where the previous one ends.
+    """
+    out: list[ActionPath] = []
+    pos = position
+    for i, action in enumerate(actions):
+        if i == 0 and head is not None:
+            is_inspect = action.type == ActionType.INSPECT
+            path = ActionPath(cells=tuple(head.leg), arrive_tick=head.phase == "arrive",
+                              inspect=is_inspect)
+        else:
+            path = fresh_path(pos, action)
+        out.append(path)
+        pos = path.end or pos
+    return out
+
+
 def build_trace(
     plan: Plan,
     grid: Grid,
     drone: DroneConfig | None = None,
     initial: State | None = None,
     first_step: int = 0,
+    head: HeadProgress | None = None,
 ) -> ExecutionTrace:
     """Replay `plan` literally and return the trace of states.
 
@@ -74,7 +145,8 @@ def build_trace(
       battery below zero, the trace shows it and the verifier reports it.
 
     `first_step` is the plan-step number given to the first action (used when replaying the
-    remaining part of a plan from the middle of a mission).
+    remaining part of a plan from the middle of a mission). `head` says how far the drone has got
+    through that first action (see remaining_path): the replay then continues the original leg.
     """
     drone = drone or DroneConfig()
     if initial is None:
@@ -105,17 +177,18 @@ def build_trace(
             )
         )
 
-    for offset, action in enumerate(plan.actions):
+    paths = remaining_path(pos, plan.actions, head)
+    for offset, (action, path) in enumerate(zip(plan.actions, paths)):
         step = first_step + offset
-        cells = line_sweep(pos, action.waypoint)
-        if not cells:
+        cells = path.cells
+        if path.arrive_tick:
             push(step, StateStatus.ARRIVED)
         for i, (cell, touched) in enumerate(cells):
             pos = cell
             battery -= drone.move_cost
             push(step, StateStatus.ARRIVED if i == len(cells) - 1 else StateStatus.MOVING, touched=touched)
 
-        if action.type == ActionType.INSPECT:
+        if path.inspect:
             battery -= drone.inspect_cost
             target = action.target
             success = target is not None and grid.checkpoint_at(pos) == target
