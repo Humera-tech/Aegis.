@@ -1,0 +1,44 @@
+# Ablation v1: the settings used for the evaluation runs (a record, not read by any code).
+# The experiment CLIs take these as command-line flags; the exact commands are in docs/experiments.md.
+# Every run also saves its real arguments and all configs/*.yaml in its snapshot.json.
+
+name: ablation_v1
+
+missions:
+  generator: scripts/generate_missions.py
+  seed: 0
+  per_tier: 30
+  tiers: [easy, medium, hard, adversarial]        # 120 missions in total
+
+llm:
+  provider: ollama                # real runs; "fake" (canned replies) only for smoke tests
+  model: llama3.1:8b              # from configs/llm.yaml
+  temperature: 0.0
+  max_retries: 2                  # so at most 3 calls per planning / extraction / repair request
+  use_json_schema: true           # run_motivation.py also runs with it off (--json-schema both)
+
+repair:                           # the repair: section of configs/verifier.yaml
+  max_attempts: 3                 # per violation
+  max_total_attempts: 12          # per plan
+  widen_after_failures: 2
+
+fairness:
+  shared_initial_plan: true       # one initial LLM plan per mission, reused by every method
+  initial_plan_cache: evaluation/results/initial_plans/<provider>-<model>-schema1/
+  contracts: ground_truth         # planning/repair experiments use the missions' ground truth
+
+experiments:                      # in run order; seed 0 and all tiers / all missions unless noted
+  run_motivation:            {provider: ollama, json_schema: both, limit: null}
+  run_verify_reject:         {provider: ollama, limit: null}
+  run_regenerate:            {provider: ollama, max_attempts: 3, limit: null}
+  run_aegis_full:            {provider: ollama, limit: null}               # routed: search or LLM per violation
+  run_aegis_search_repair:   {provider: ollama, force_method: search, limit: null}
+  run_aegis_llm_repair:      {provider: ollama, force_method: llm, limit: null}
+  run_extraction_accuracy:   {provider: ollama, limit: null}
+  run_verification_accuracy: {provider: none, plans: 5000, seed: 0}
+  run_runtime:               {provider: none, events_per_mission: 5, seed: 0}   # runtime repairs: search only
+
+smoke_test:                       # every LLM experiment, fake provider
+  provider: fake
+  limit: 3                        # missions per tier
+  out: evaluation/results/smoke_fake

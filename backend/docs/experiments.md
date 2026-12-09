@@ -292,6 +292,10 @@ Compares LLM-proposed contracts with the ground truth.
 
 ## Exact commands
 
+The settings used are recorded in `configs/experiments/ablation_v1.yaml`: which experiments, the
+provider and model, the retry and repair budgets, seeds and limits. It is a plain record that no
+code reads; the commands below pass the same values as flags.
+
 Runs that need no LLM (run in full):
 
 ```
