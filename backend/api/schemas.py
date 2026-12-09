@@ -235,7 +235,9 @@ class RunResult(BaseModel):
     actual_violations: list[ActualViolation]
     contract_adaptations: list[ContractAdaptation]
     repair_triggered: bool = Field(description="At least one repair was triggered during the run.")
-    operator_review_needed: bool = Field(description="Contracts were adapted mid-flight; the operator should review them.")
+    operator_review_needed: bool = Field(description="A contract was RELAXED mid-flight (a checkpoint dropped, coverage or "
+                                                     "ordering no longer checked, a zone removed); the operator should review it. "
+                                                     "Tightenings (e.g. a newly closed zone avoided) are listed but do not set it.")
     executed: list[Action] = Field(description="The plan as actually flown.")
     original_plan: list[Action]
     path: list[Position] = Field(description="Drone position after every tick (index = tick).")
