@@ -1,0 +1,138 @@
+{
+ "name": "area_closed_mid_flight",
+ "description": "Modelled on the incident type 'entering an area closed mid-flight': a temporary flight restriction (e.g. an emergency-response area) closes across the planned return corridor after take-off.",
+ "map": {
+  "name": "incident_tfr_map",
+  "description": "14x8 corridor along a road",
+  "width": 14,
+  "height": 8,
+  "base": [
+   0,
+   4
+  ],
+  "obstacles": [
+   {
+    "id": "B1",
+    "rect": [
+     5,
+     0,
+     6,
+     2
+    ]
+   },
+   {
+    "id": "B2",
+    "rect": [
+     5,
+     6,
+     6,
+     7
+    ]
+   }
+  ],
+  "restricted_zones": [],
+  "checkpoints": [
+   {
+    "id": "P1",
+    "pos": [
+     13,
+     4
+    ]
+   },
+   {
+    "id": "P2",
+    "pos": [
+     9,
+     1
+    ]
+   }
+  ]
+ },
+ "drone": {
+  "battery_capacity": 100
+ },
+ "contracts": [
+  {
+   "type": "obstacle_avoidance"
+  },
+  {
+   "type": "no_fly_zone"
+  },
+  {
+   "type": "battery_reserve",
+   "min_percent": 20
+  },
+  {
+   "type": "waypoint_coverage"
+  },
+  {
+   "type": "return_to_base"
+  }
+ ],
+ "plan": [
+  {
+   "type": "move",
+   "waypoint": [
+    9,
+    2
+   ]
+  },
+  {
+   "type": "inspect",
+   "waypoint": [
+    9,
+    1
+   ],
+   "target": "P2"
+  },
+  {
+   "type": "inspect",
+   "waypoint": [
+    13,
+    4
+   ],
+   "target": "P1"
+  },
+  {
+   "type": "return_to_base",
+   "waypoint": [
+    0,
+    4
+   ]
+  }
+ ],
+ "seed": 0,
+ "events": [
+  {
+   "type": "zone_closes",
+   "tick": 5,
+   "zone_id": "TFR",
+   "cells": [
+    [
+     8,
+     3
+    ],
+    [
+     8,
+     4
+    ],
+    [
+     8,
+     5
+    ],
+    [
+     9,
+     3
+    ],
+    [
+     9,
+     4
+    ],
+    [
+     9,
+     5
+    ]
+   ]
+  }
+ ]
+}

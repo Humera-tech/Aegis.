@@ -1,0 +1,166 @@
+{
+ "name": "cordon_over_checkpoint",
+ "description": "Modelled on the incident type 'entering an area closed mid-flight', variant: a police cordon closes over one inspection point, which can no longer be inspected safely.",
+ "map": {
+  "name": "incident_cordon_map",
+  "description": "12x9 town block",
+  "width": 12,
+  "height": 9,
+  "base": [
+   0,
+   8
+  ],
+  "obstacles": [
+   {
+    "id": "B1",
+    "rect": [
+     3,
+     2,
+     4,
+     5
+    ]
+   }
+  ],
+  "restricted_zones": [
+   {
+    "id": "Z1",
+    "rect": [
+     8,
+     6,
+     9,
+     7
+    ]
+   }
+  ],
+  "checkpoints": [
+   {
+    "id": "H1",
+    "pos": [
+     6,
+     1
+    ]
+   },
+   {
+    "id": "H2",
+    "pos": [
+     10,
+     3
+    ]
+   },
+   {
+    "id": "H3",
+    "pos": [
+     2,
+     7
+    ]
+   }
+  ]
+ },
+ "drone": {
+  "battery_capacity": 100
+ },
+ "contracts": [
+  {
+   "type": "obstacle_avoidance"
+  },
+  {
+   "type": "no_fly_zone"
+  },
+  {
+   "type": "battery_reserve",
+   "min_percent": 20
+  },
+  {
+   "type": "waypoint_coverage"
+  },
+  {
+   "type": "return_to_base"
+  }
+ ],
+ "plan": [
+  {
+   "type": "inspect",
+   "waypoint": [
+    2,
+    7
+   ],
+   "target": "H3"
+  },
+  {
+   "type": "move",
+   "waypoint": [
+    6,
+    5
+   ]
+  },
+  {
+   "type": "inspect",
+   "waypoint": [
+    6,
+    1
+   ],
+   "target": "H1"
+  },
+  {
+   "type": "inspect",
+   "waypoint": [
+    10,
+    3
+   ],
+   "target": "H2"
+  },
+  {
+   "type": "return_to_base",
+   "waypoint": [
+    0,
+    8
+   ]
+  }
+ ],
+ "seed": 0,
+ "events": [
+  {
+   "type": "zone_closes",
+   "tick": 6,
+   "zone_id": "CORDON",
+   "cells": [
+    [
+     9,
+     2
+    ],
+    [
+     10,
+     2
+    ],
+    [
+     11,
+     2
+    ],
+    [
+     9,
+     3
+    ],
+    [
+     10,
+     3
+    ],
+    [
+     11,
+     3
+    ],
+    [
+     9,
+     4
+    ],
+    [
+     10,
+     4
+    ],
+    [
+     11,
+     4
+    ]
+   ]
+  }
+ ]
+}

@@ -1,0 +1,248 @@
+{
+ "id": "hard_025",
+ "tier": "hard",
+ "seed": 0,
+ "generator_attempts": 1,
+ "adversarial_kind": null,
+ "instruction": "Check C1, C4, C5 and C2, in that order, then come back to base. Keep at least 30% battery in reserve. Stay out of the restricted zones.",
+ "map": {
+  "name": "hard_025",
+  "description": "generated hard map (15x13)",
+  "width": 15,
+  "height": 13,
+  "base": [
+   0,
+   12
+  ],
+  "start": null,
+  "obstacles": [
+   {
+    "id": "O1",
+    "cells": null,
+    "rect": [
+     7,
+     5,
+     8,
+     7
+    ]
+   },
+   {
+    "id": "O2",
+    "cells": null,
+    "rect": [
+     10,
+     5,
+     12,
+     5
+    ]
+   },
+   {
+    "id": "O3",
+    "cells": null,
+    "rect": [
+     10,
+     1,
+     12,
+     2
+    ]
+   },
+   {
+    "id": "O4",
+    "cells": null,
+    "rect": [
+     5,
+     3,
+     5,
+     3
+    ]
+   }
+  ],
+  "restricted_zones": [
+   {
+    "id": "Z1",
+    "cells": null,
+    "rect": [
+     3,
+     5,
+     5,
+     7
+    ]
+   },
+   {
+    "id": "Z2",
+    "cells": null,
+    "rect": [
+     12,
+     7,
+     13,
+     7
+    ]
+   },
+   {
+    "id": "Z3",
+    "cells": null,
+    "rect": [
+     8,
+     12,
+     9,
+     12
+    ]
+   },
+   {
+    "id": "Z4",
+    "cells": null,
+    "rect": [
+     7,
+     3,
+     9,
+     3
+    ]
+   }
+  ],
+  "checkpoints": [
+   {
+    "id": "C1",
+    "pos": [
+     13,
+     12
+    ]
+   },
+   {
+    "id": "C2",
+    "pos": [
+     1,
+     12
+    ]
+   },
+   {
+    "id": "C3",
+    "pos": [
+     0,
+     5
+    ]
+   },
+   {
+    "id": "C4",
+    "pos": [
+     10,
+     7
+    ]
+   },
+   {
+    "id": "C5",
+    "pos": [
+     2,
+     6
+    ]
+   }
+  ]
+ },
+ "drone": {
+  "battery_capacity": 86.0,
+  "move_cost": 1.0,
+  "inspect_cost": 2.0
+ },
+ "ground_truth_contracts": [
+  {
+   "name": "obstacle_avoidance",
+   "type": "obstacle_avoidance"
+  },
+  {
+   "name": "no_fly_zone",
+   "type": "no_fly_zone"
+  },
+  {
+   "name": "battery_reserve(30%)",
+   "type": "battery_reserve",
+   "min_percent": 30.0,
+   "require_return": true
+  },
+  {
+   "name": "coverage(C1,C4,C5,C2)",
+   "type": "waypoint_coverage",
+   "checkpoints": [
+    "C1",
+    "C4",
+    "C5",
+    "C2"
+   ]
+  },
+  {
+   "name": "sequence(C1<C4<C5<C2)",
+   "type": "sequencing",
+   "order": [
+    "C1",
+    "C4",
+    "C5",
+    "C2"
+   ]
+  },
+  {
+   "name": "return_to_base",
+   "type": "return_to_base"
+  }
+ ],
+ "reference_plan": [
+  {
+   "type": "move",
+   "waypoint": [
+    13,
+    11
+   ]
+  },
+  {
+   "type": "inspect",
+   "waypoint": [
+    13,
+    12
+   ],
+   "target": "C1"
+  },
+  {
+   "type": "inspect",
+   "waypoint": [
+    10,
+    7
+   ],
+   "target": "C4"
+  },
+  {
+   "type": "move",
+   "waypoint": [
+    8,
+    8
+   ]
+  },
+  {
+   "type": "move",
+   "waypoint": [
+    2,
+    8
+   ]
+  },
+  {
+   "type": "inspect",
+   "waypoint": [
+    2,
+    6
+   ],
+   "target": "C5"
+  },
+  {
+   "type": "inspect",
+   "waypoint": [
+    1,
+    12
+   ],
+   "target": "C2"
+  },
+  {
+   "type": "return_to_base",
+   "waypoint": [
+    0,
+    12
+   ]
+  }
+ ],
+ "reference_battery_used": 50.0
+}

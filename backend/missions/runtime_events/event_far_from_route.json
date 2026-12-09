@@ -1,0 +1,101 @@
+{
+  "name": "event_far_from_route",
+  "description": "Events that do not touch the remaining route: an obstacle at (4,3), zone Z3 over (3,4)-(4,4), and R1 opening. Expected: re-checked each time, no repair triggered (no false alarms), mission completes as planned. Seed 7 with 5% battery noise, for the determinism test.",
+  "map": "small_field",
+  "contracts": [
+    {
+      "type": "no_fly_zone"
+    },
+    {
+      "type": "obstacle_avoidance"
+    },
+    {
+      "type": "battery_reserve",
+      "min_percent": 20
+    },
+    {
+      "type": "waypoint_coverage"
+    },
+    {
+      "type": "sequencing",
+      "order": [
+        "C1",
+        "C2"
+      ]
+    },
+    {
+      "type": "return_to_base"
+    }
+  ],
+  "plan": [
+    {
+      "type": "inspect",
+      "waypoint": [
+        1,
+        6
+      ],
+      "target": "C1"
+    },
+    {
+      "type": "inspect",
+      "waypoint": [
+        6,
+        6
+      ],
+      "target": "C2"
+    },
+    {
+      "type": "move",
+      "waypoint": [
+        7,
+        6
+      ]
+    },
+    {
+      "type": "move",
+      "waypoint": [
+        7,
+        0
+      ]
+    },
+    {
+      "type": "return_to_base",
+      "waypoint": [
+        0,
+        0
+      ]
+    }
+  ],
+  "seed": 7,
+  "battery_noise": 0.05,
+  "events": [
+    {
+      "type": "obstacle_appears",
+      "tick": 5,
+      "cell": [
+        4,
+        3
+      ]
+    },
+    {
+      "type": "zone_closes",
+      "tick": 9,
+      "zone_id": "Z3",
+      "cells": [
+        [
+          3,
+          4
+        ],
+        [
+          4,
+          4
+        ]
+      ]
+    },
+    {
+      "type": "zone_opens",
+      "tick": 12,
+      "zone_id": "R1"
+    }
+  ]
+}

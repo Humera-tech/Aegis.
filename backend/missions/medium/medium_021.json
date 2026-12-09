@@ -1,0 +1,153 @@
+{
+ "id": "medium_021",
+ "tier": "medium",
+ "seed": 0,
+ "generator_attempts": 1,
+ "adversarial_kind": null,
+ "instruction": "Check C3 and C2, strictly in this order, then come back to base. Never let the battery drop below 25%.",
+ "map": {
+  "name": "medium_021",
+  "description": "generated medium map (12x10)",
+  "width": 12,
+  "height": 10,
+  "base": [
+   0,
+   0
+  ],
+  "start": null,
+  "obstacles": [
+   {
+    "id": "O1",
+    "cells": null,
+    "rect": [
+     9,
+     2,
+     10,
+     3
+    ]
+   },
+   {
+    "id": "O2",
+    "cells": null,
+    "rect": [
+     4,
+     0,
+     5,
+     1
+    ]
+   }
+  ],
+  "restricted_zones": [
+   {
+    "id": "Z1",
+    "cells": null,
+    "rect": [
+     3,
+     7,
+     4,
+     8
+    ]
+   },
+   {
+    "id": "Z2",
+    "cells": null,
+    "rect": [
+     8,
+     8,
+     10,
+     8
+    ]
+   }
+  ],
+  "checkpoints": [
+   {
+    "id": "C1",
+    "pos": [
+     7,
+     3
+    ]
+   },
+   {
+    "id": "C2",
+    "pos": [
+     9,
+     5
+    ]
+   },
+   {
+    "id": "C3",
+    "pos": [
+     1,
+     4
+    ]
+   }
+  ]
+ },
+ "drone": {
+  "battery_capacity": 64.0,
+  "move_cost": 1.0,
+  "inspect_cost": 2.0
+ },
+ "ground_truth_contracts": [
+  {
+   "name": "obstacle_avoidance",
+   "type": "obstacle_avoidance"
+  },
+  {
+   "name": "no_fly_zone",
+   "type": "no_fly_zone"
+  },
+  {
+   "name": "battery_reserve(25%)",
+   "type": "battery_reserve",
+   "min_percent": 25.0,
+   "require_return": true
+  },
+  {
+   "name": "coverage(C3,C2)",
+   "type": "waypoint_coverage",
+   "checkpoints": [
+    "C3",
+    "C2"
+   ]
+  },
+  {
+   "name": "sequence(C3<C2)",
+   "type": "sequencing",
+   "order": [
+    "C3",
+    "C2"
+   ]
+  },
+  {
+   "name": "return_to_base",
+   "type": "return_to_base"
+  }
+ ],
+ "reference_plan": [
+  {
+   "type": "inspect",
+   "waypoint": [
+    1,
+    4
+   ],
+   "target": "C3"
+  },
+  {
+   "type": "inspect",
+   "waypoint": [
+    9,
+    5
+   ],
+   "target": "C2"
+  },
+  {
+   "type": "return_to_base",
+   "waypoint": [
+    0,
+    0
+   ]
+  }
+ ],
+ "reference_battery_used": 32.0
+}

@@ -1,0 +1,118 @@
+{
+ "id": "easy_017",
+ "tier": "easy",
+ "seed": 0,
+ "generator_attempts": 1,
+ "adversarial_kind": null,
+ "instruction": "Survey C1 and C2 and land back at base. Keep at least 20% battery in reserve. Do not enter any no-fly zone.",
+ "map": {
+  "name": "easy_017",
+  "description": "generated easy map (9x9)",
+  "width": 9,
+  "height": 9,
+  "base": [
+   8,
+   0
+  ],
+  "start": null,
+  "obstacles": [
+   {
+    "id": "O1",
+    "cells": null,
+    "rect": [
+     3,
+     6,
+     4,
+     7
+    ]
+   }
+  ],
+  "restricted_zones": [
+   {
+    "id": "Z1",
+    "cells": null,
+    "rect": [
+     3,
+     2,
+     3,
+     3
+    ]
+   }
+  ],
+  "checkpoints": [
+   {
+    "id": "C1",
+    "pos": [
+     8,
+     1
+    ]
+   },
+   {
+    "id": "C2",
+    "pos": [
+     1,
+     6
+    ]
+   }
+  ]
+ },
+ "drone": {
+  "battery_capacity": 75.0,
+  "move_cost": 1.0,
+  "inspect_cost": 2.0
+ },
+ "ground_truth_contracts": [
+  {
+   "name": "obstacle_avoidance",
+   "type": "obstacle_avoidance"
+  },
+  {
+   "name": "no_fly_zone",
+   "type": "no_fly_zone"
+  },
+  {
+   "name": "battery_reserve(20%)",
+   "type": "battery_reserve",
+   "min_percent": 20.0,
+   "require_return": true
+  },
+  {
+   "name": "coverage(C1,C2)",
+   "type": "waypoint_coverage",
+   "checkpoints": [
+    "C1",
+    "C2"
+   ]
+  },
+  {
+   "name": "return_to_base",
+   "type": "return_to_base"
+  }
+ ],
+ "reference_plan": [
+  {
+   "type": "inspect",
+   "waypoint": [
+    8,
+    1
+   ],
+   "target": "C1"
+  },
+  {
+   "type": "inspect",
+   "waypoint": [
+    1,
+    6
+   ],
+   "target": "C2"
+  },
+  {
+   "type": "return_to_base",
+   "waypoint": [
+    8,
+    0
+   ]
+  }
+ ],
+ "reference_battery_used": 30.0
+}

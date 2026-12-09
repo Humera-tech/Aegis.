@@ -1,0 +1,4351 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "AEGIS API",
+    "description": "LLM-proposed drone mission plans, checked by a deterministic LTLf verifier, repaired locally,\nand monitored at runtime. The LLM proposes; deterministic code decides.\n\nEvery error has the shape `{\"error\": code, \"message\": ..., \"details\": ...}`\n(404 unknown id, 409 unconfirmed/changed contracts or plan not ready, 422 bad input, 502 LLM failure).\n\nLive runs stream over the WebSocket `/ws/runs/{run_id}`; its messages are the `WS*` schemas below\n(`WSMessage` is their union, discriminated by `type`). See docs/api.md.\n",
+    "version": "0.6.0"
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "Health",
+        "description": "Liveness plus which LLM is configured. In fake mode no LLM server is needed.",
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/maps": {
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "List Maps",
+        "operationId": "list_maps_maps_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MapSummary"
+                  },
+                  "type": "array",
+                  "title": "Response List Maps Maps Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/maps/{map_id}": {
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "Get One Map",
+        "operationId": "get_one_map_maps__map_id__get",
+        "parameters": [
+          {
+            "name": "map_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Map Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/scenarios": {
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "Scenarios",
+        "description": "Runtime event files (missions/runtime_events). Pass an id as scenario_id to POST /missions/{id}/execute.",
+        "operationId": "scenarios_scenarios_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ScenarioSummary"
+                  },
+                  "type": "array",
+                  "title": "Response Scenarios Scenarios Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/missions": {
+      "get": {
+        "tags": [
+          "missions"
+        ],
+        "summary": "List Missions",
+        "operationId": "list_missions_missions_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MissionResponse"
+                  },
+                  "type": "array",
+                  "title": "Response List Missions Missions Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "missions"
+        ],
+        "summary": "Create Mission",
+        "operationId": "create_mission_missions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateMissionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MissionResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Content",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/missions/{mission_id}": {
+      "get": {
+        "tags": [
+          "missions"
+        ],
+        "summary": "Get Mission",
+        "operationId": "get_mission_missions__mission_id__get",
+        "parameters": [
+          {
+            "name": "mission_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Mission Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MissionResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/missions/{mission_id}/contracts/extract": {
+      "post": {
+        "tags": [
+          "missions"
+        ],
+        "summary": "Extract Contracts",
+        "description": "The LLM proposes contracts. They replace the mission's contracts UNCONFIRMED: planning,\nverification, repair and execution answer 409 until POST .../contracts/confirm.",
+        "operationId": "extract_contracts_missions__mission_id__contracts_extract_post",
+        "parameters": [
+          {
+            "name": "mission_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Mission Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtractResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/missions/{mission_id}/contracts": {
+      "put": {
+        "tags": [
+          "missions"
+        ],
+        "summary": "Update Contracts",
+        "description": "Operator edits. Replaces the contract list; the mission is unconfirmed again until confirmed\n(the stored confirmation hash no longer matches).",
+        "operationId": "update_contracts_missions__mission_id__contracts_put",
+        "parameters": [
+          {
+            "name": "mission_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Mission Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateContractsRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MissionResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        }
+      }
+    },
+    "/missions/{mission_id}/contracts/confirm": {
+      "post": {
+        "tags": [
+          "missions"
+        ],
+        "summary": "Confirm Contracts",
+        "description": "Operator approval of the mission's current contracts (records their hash).",
+        "operationId": "confirm_contracts_missions__mission_id__contracts_confirm_post",
+        "parameters": [
+          {
+            "name": "mission_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Mission Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MissionResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        }
+      }
+    },
+    "/missions/{mission_id}/plan": {
+      "post": {
+        "tags": [
+          "plans"
+        ],
+        "summary": "Generate Plan",
+        "description": "The LLM writes a new plan version (format-checked only; POST .../verify checks safety).\n409 if the contracts are not confirmed, or changed since confirmation.",
+        "operationId": "generate_plan_missions__mission_id__plan_post",
+        "parameters": [
+          {
+            "name": "mission_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Mission Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/missions/{mission_id}/plans": {
+      "get": {
+        "tags": [
+          "plans"
+        ],
+        "summary": "List Plans",
+        "description": "Every plan version, oldest first (source: llm = generated, repair = produced by repair).",
+        "operationId": "list_plans_missions__mission_id__plans_get",
+        "parameters": [
+          {
+            "name": "mission_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Mission Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanListResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/missions/{mission_id}/verify": {
+      "post": {
+        "tags": [
+          "verification"
+        ],
+        "summary": "Verify Plan",
+        "description": "Deterministic verification of a plan version (default: the current one) against the\nconfirmed contracts: pass/fail per contract, counterexamples, safe and unsafe steps.",
+        "operationId": "verify_plan_missions__mission_id__verify_post",
+        "parameters": [
+          {
+            "name": "mission_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Mission Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/PlanVersionRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Req"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerificationResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/missions/{mission_id}/repair": {
+      "post": {
+        "tags": [
+          "repair"
+        ],
+        "summary": "Repair Plan",
+        "description": "Repair only the failing parts of a plan version (default: the current one), re-verifying\nafter every attempt. An accepted repair that changed the plan is stored as a new version\n(source \"repair\"). A rejected repair stores nothing; its attempt history explains why.",
+        "operationId": "repair_plan_missions__mission_id__repair_post",
+        "parameters": [
+          {
+            "name": "mission_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Mission Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/PlanVersionRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Req"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepairResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Bad Gateway"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/missions/{mission_id}/execute": {
+      "post": {
+        "tags": [
+          "execution"
+        ],
+        "summary": "Execute",
+        "description": "Fly the current plan in the simulator with the runtime monitor, in the background.\n\nNeeds confirmed contracts and a current plan that passes verification (409 otherwise). With\nscenario_id, that scenario's events fire during the flight; the mission's own map, contracts,\ndrone and plan are used. Returns at once with run_id: connect to websocket_url to watch, then\nGET /runs/{run_id} for the result.",
+        "operationId": "execute_missions__mission_id__execute_post",
+        "parameters": [
+          {
+            "name": "mission_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Mission Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ExecuteRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Req"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExecuteResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Content"
+          }
+        }
+      }
+    },
+    "/runs/{run_id}": {
+      "get": {
+        "tags": [
+          "runs"
+        ],
+        "summary": "Get Run",
+        "description": "status 'running' until the run ends; then 'finished' with the full result (or 'failed').",
+        "operationId": "get_run_runs__run_id__get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/missions/{mission_id}/runs": {
+      "get": {
+        "tags": [
+          "runs"
+        ],
+        "summary": "Mission Runs",
+        "operationId": "mission_runs_missions__mission_id__runs_get",
+        "parameters": [
+          {
+            "name": "mission_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Mission Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RunResponse"
+                  },
+                  "title": "Response Mission Runs Missions  Mission Id  Runs Get"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Action": {
+        "properties": {
+          "type": {
+            "$ref": "#/components/schemas/ActionType"
+          },
+          "waypoint": {
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Waypoint"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target",
+            "description": "Checkpoint id; required for inspect."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "waypoint"
+        ],
+        "title": "Action",
+        "description": "One plan step. Every action names an explicit waypoint: the drone flies there in a straight\nline (see verifier/trace_builder.py), then performs the action."
+      },
+      "ActionType": {
+        "type": "string",
+        "enum": [
+          "move",
+          "inspect",
+          "return_to_base"
+        ],
+        "title": "ActionType"
+      },
+      "ActualViolation": {
+        "properties": {
+          "tick": {
+            "type": "integer",
+            "title": "Tick"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "description": "collision | out_of_bounds | restricted_zone | battery_reserve | battery_depleted"
+          },
+          "cell": {
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Cell"
+          },
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tick",
+          "step",
+          "kind",
+          "cell",
+          "detail"
+        ],
+        "title": "ActualViolation"
+      },
+      "BatteryDrainChange": {
+        "properties": {
+          "tick": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Tick",
+            "description": "Fires once this many ticks have been executed (1 = after the first tick)."
+          },
+          "type": {
+            "type": "string",
+            "const": "battery_drain_change",
+            "title": "Type",
+            "default": "battery_drain_change"
+          },
+          "multiplier": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Multiplier",
+            "description": "New drain multiplier (1.0 = as the drone model assumes)."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "tick",
+          "multiplier"
+        ],
+        "title": "BatteryDrainChange"
+      },
+      "BatteryReserve": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "default": ""
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "type": {
+            "type": "string",
+            "const": "battery_reserve",
+            "title": "Type",
+            "default": "battery_reserve"
+          },
+          "min_percent": {
+            "type": "number",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Min Percent",
+            "default": 20.0
+          },
+          "require_return": {
+            "type": "boolean",
+            "title": "Require Return",
+            "default": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "BatteryReserve",
+        "description": "Battery never drops below `min_percent` of capacity.\n\nWith `require_return` (default), the drone must also always be able to fly back to base\nalong a safe path and still land with at least the reserve."
+      },
+      "Checkpoint": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "pos": {
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Pos"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "pos"
+        ],
+        "title": "Checkpoint",
+        "description": "A location the drone may be asked to inspect."
+      },
+      "ContractAdaptation": {
+        "properties": {
+          "tick": {
+            "type": "integer",
+            "title": "Tick"
+          },
+          "contract_name": {
+            "type": "string",
+            "title": "Contract Name"
+          },
+          "change": {
+            "type": "string",
+            "title": "Change",
+            "description": "added | modified | dropped"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "description": "tightening (stricter: e.g. a closed zone added; recorded, no review needed) | relaxation (something is no longer checked: a checkpoint dropped, coverage or ordering removed, a zone removed; the operator should review it)"
+          },
+          "what": {
+            "type": "string",
+            "title": "What",
+            "description": "What changed, e.g. \"zones: ['R1'] -> ['R1', 'Z1']\"."
+          },
+          "why": {
+            "type": "string",
+            "title": "Why",
+            "description": "The event or decision that caused it."
+          },
+          "original": {
+            "anyOf": [
+              {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/NoFlyZone"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ObstacleAvoidance"
+                  },
+                  {
+                    "$ref": "#/components/schemas/BatteryReserve"
+                  },
+                  {
+                    "$ref": "#/components/schemas/WaypointCoverage"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Sequencing"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ReturnToBase"
+                  }
+                ],
+                "discriminator": {
+                  "propertyName": "type",
+                  "mapping": {
+                    "battery_reserve": "#/components/schemas/BatteryReserve",
+                    "no_fly_zone": "#/components/schemas/NoFlyZone",
+                    "obstacle_avoidance": "#/components/schemas/ObstacleAvoidance",
+                    "return_to_base": "#/components/schemas/ReturnToBase",
+                    "sequencing": "#/components/schemas/Sequencing",
+                    "waypoint_coverage": "#/components/schemas/WaypointCoverage"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Original",
+            "description": "The contract as confirmed by the operator (None if added at runtime)."
+          },
+          "adapted": {
+            "anyOf": [
+              {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/NoFlyZone"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ObstacleAvoidance"
+                  },
+                  {
+                    "$ref": "#/components/schemas/BatteryReserve"
+                  },
+                  {
+                    "$ref": "#/components/schemas/WaypointCoverage"
+                  },
+                  {
+                    "$ref": "#/components/schemas/Sequencing"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ReturnToBase"
+                  }
+                ],
+                "discriminator": {
+                  "propertyName": "type",
+                  "mapping": {
+                    "battery_reserve": "#/components/schemas/BatteryReserve",
+                    "no_fly_zone": "#/components/schemas/NoFlyZone",
+                    "obstacle_avoidance": "#/components/schemas/ObstacleAvoidance",
+                    "return_to_base": "#/components/schemas/ReturnToBase",
+                    "sequencing": "#/components/schemas/Sequencing",
+                    "waypoint_coverage": "#/components/schemas/WaypointCoverage"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Adapted",
+            "description": "The contract as checked from this tick on, with 'all zones' / 'all checkpoints' written out explicitly (None if dropped)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "tick",
+          "contract_name",
+          "change",
+          "kind",
+          "what",
+          "why",
+          "original",
+          "adapted"
+        ],
+        "title": "ContractAdaptation",
+        "description": "One mid-flight change to the contracts the monitor checks against. The mission's confirmed\ncontracts (and their hash) are never modified: these are runtime adaptations, all recorded.\nOnly RELAXATIONS (something the operator asked for is no longer checked) need operator review;\ntightenings (e.g. a newly closed zone is avoided too) only make the mission safer."
+      },
+      "ContractCheck": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "formula": {
+            "type": "string",
+            "title": "Formula"
+          },
+          "passed": {
+            "type": "boolean",
+            "title": "Passed"
+          },
+          "violation_count": {
+            "type": "integer",
+            "title": "Violation Count",
+            "description": "How badly it fails: violating states for an invariant G(...), failing parts for a conjunction (e.g. missing checkpoints, out-of-order pairs), else 1. 0 when passed. The repair loop uses it to tell whether an attempt made progress.",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "type",
+          "formula",
+          "passed"
+        ],
+        "title": "ContractCheck",
+        "description": "Outcome of one contract."
+      },
+      "ContractProposalOut": {
+        "properties": {
+          "instruction": {
+            "type": "string",
+            "title": "Instruction"
+          },
+          "proposed": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/NoFlyZone"
+                },
+                {
+                  "$ref": "#/components/schemas/ObstacleAvoidance"
+                },
+                {
+                  "$ref": "#/components/schemas/BatteryReserve"
+                },
+                {
+                  "$ref": "#/components/schemas/WaypointCoverage"
+                },
+                {
+                  "$ref": "#/components/schemas/Sequencing"
+                },
+                {
+                  "$ref": "#/components/schemas/ReturnToBase"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "type",
+                "mapping": {
+                  "battery_reserve": "#/components/schemas/BatteryReserve",
+                  "no_fly_zone": "#/components/schemas/NoFlyZone",
+                  "obstacle_avoidance": "#/components/schemas/ObstacleAvoidance",
+                  "return_to_base": "#/components/schemas/ReturnToBase",
+                  "sequencing": "#/components/schemas/Sequencing",
+                  "waypoint_coverage": "#/components/schemas/WaypointCoverage"
+                }
+              }
+            },
+            "type": "array",
+            "title": "Proposed"
+          },
+          "confirmed": {
+            "type": "boolean",
+            "const": false,
+            "title": "Confirmed",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "instruction",
+          "proposed"
+        ],
+        "title": "ContractProposalOut"
+      },
+      "Counterexample": {
+        "properties": {
+          "contract_name": {
+            "type": "string",
+            "title": "Contract Name"
+          },
+          "contract_type": {
+            "type": "string",
+            "title": "Contract Type",
+            "description": "A ContractType value, or 'well_formed'."
+          },
+          "issue": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issue",
+            "description": "For well_formed: waypoint_out_of_bounds | inspect_wrong_cell | unknown_checkpoint | return_not_at_base. None for contract violations."
+          },
+          "formula": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Formula",
+            "description": "The LTLf formula that evaluated to false."
+          },
+          "step_index": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step Index",
+            "description": "Plan step (0-based) that broke the rule. None when no single step is to blame (e.g. a checkpoint that is never inspected) or the initial state already breaks it."
+          },
+          "trace_index": {
+            "type": "integer",
+            "title": "Trace Index",
+            "description": "Index of the violating state in the trace."
+          },
+          "state": {
+            "$ref": "#/components/schemas/State",
+            "description": "The violating state."
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "description": "Human-readable explanation, e.g. 'step 4 enters restricted zone R1'."
+          },
+          "blamed_action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Action"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "trace_prefix": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "title": "Trace Prefix",
+            "description": "Positions of s_0 .. s_trace_index (the path up to the violation)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "contract_name",
+          "contract_type",
+          "step_index",
+          "trace_index",
+          "state",
+          "reason"
+        ],
+        "title": "Counterexample",
+        "description": "Why a plan breaks one contract, pinned to the first state where it goes wrong."
+      },
+      "CreateMissionRequest": {
+        "properties": {
+          "map_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Map Id",
+            "examples": [
+              "small_field"
+            ]
+          },
+          "instruction": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Instruction",
+            "examples": [
+              "Inspect C1 then C2 and return to base."
+            ]
+          },
+          "drone": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DroneConfig"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Battery model; defaults to capacity 100, move 1, inspect 2."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "map_id",
+          "instruction"
+        ],
+        "title": "CreateMissionRequest"
+      },
+      "DecisionKind": {
+        "type": "string",
+        "enum": [
+          "resume",
+          "return_to_base",
+          "hold"
+        ],
+        "title": "DecisionKind"
+      },
+      "Detection": {
+        "properties": {
+          "tick": {
+            "type": "integer",
+            "title": "Tick"
+          },
+          "trigger": {
+            "type": "string",
+            "title": "Trigger",
+            "description": "preflight | step | event"
+          },
+          "trigger_detail": {
+            "type": "string",
+            "title": "Trigger Detail"
+          },
+          "contract_name": {
+            "type": "string",
+            "title": "Contract Name"
+          },
+          "contract_type": {
+            "type": "string",
+            "title": "Contract Type"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "position": {
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Position"
+          },
+          "current_step": {
+            "type": "integer",
+            "title": "Current Step",
+            "description": "As-flown index of the step in progress or about to start."
+          },
+          "violating_step": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Violating Step"
+          },
+          "detection_lead_ticks": {
+            "type": "integer",
+            "title": "Detection Lead Ticks",
+            "description": "Ticks the drone would fly before reaching the violating state (>= 1: caught before it)."
+          },
+          "detection_lead_steps": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detection Lead Steps",
+            "description": "Plan steps from the last completed step to the violating step: 1 = the violation is in the step in progress / about to start. None for violations not tied to a step (e.g. coverage)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "tick",
+          "trigger",
+          "trigger_detail",
+          "contract_name",
+          "contract_type",
+          "reason",
+          "position",
+          "current_step",
+          "violating_step",
+          "detection_lead_ticks",
+          "detection_lead_steps"
+        ],
+        "title": "Detection"
+      },
+      "DroneConfig": {
+        "properties": {
+          "battery_capacity": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Battery Capacity",
+            "default": 100.0
+          },
+          "initial_battery": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Initial Battery",
+            "description": "Defaults to full capacity."
+          },
+          "move_cost": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Move Cost",
+            "default": 1.0
+          },
+          "inspect_cost": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Inspect Cost",
+            "default": 2.0
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "DroneConfig",
+        "description": "Battery model. One move (one cell) costs `move_cost`, one inspection costs `inspect_cost`."
+      },
+      "ErrorResponse": {
+        "properties": {
+          "error": {
+            "type": "string",
+            "title": "Error",
+            "description": "Machine-readable code, e.g. mission_not_found, contracts_not_confirmed, llm_failed."
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "Human-readable explanation."
+          },
+          "details": {
+            "title": "Details",
+            "description": "Extra data: validation errors, LLM attempt history, ids."
+          }
+        },
+        "type": "object",
+        "required": [
+          "error",
+          "message"
+        ],
+        "title": "ErrorResponse",
+        "description": "Every error, from every endpoint."
+      },
+      "EventRecord": {
+        "properties": {
+          "tick": {
+            "type": "integer",
+            "title": "Tick"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "fired": {
+            "type": "boolean",
+            "title": "Fired"
+          },
+          "remaining_plan_affected": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remaining Plan Affected",
+            "description": "None for approaches that do not check."
+          },
+          "repair_triggered": {
+            "type": "boolean",
+            "title": "Repair Triggered",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "tick",
+          "type",
+          "description",
+          "fired"
+        ],
+        "title": "EventRecord"
+      },
+      "ExecuteRequest": {
+        "properties": {
+          "scenario_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scenario Id",
+            "description": "Runtime event file from GET /scenarios; none = no events."
+          },
+          "seed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seed",
+            "description": "Defaults to the scenario's seed, else configs/simulator.yaml."
+          },
+          "tick_delay_ms": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tick Delay Ms",
+            "description": "Pause after each tick, for watching live. Default from config."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ExecuteRequest"
+      },
+      "ExecuteResponse": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "title": "Run Id"
+          },
+          "mission_id": {
+            "type": "string",
+            "title": "Mission Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "running",
+              "finished",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "scenario_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scenario Id"
+          },
+          "seed": {
+            "type": "integer",
+            "title": "Seed"
+          },
+          "tick_delay_ms": {
+            "type": "integer",
+            "title": "Tick Delay Ms"
+          },
+          "websocket_url": {
+            "type": "string",
+            "title": "Websocket Url",
+            "description": "Path of the WebSocket that streams this run, e.g. /ws/runs/<run_id>."
+          }
+        },
+        "type": "object",
+        "required": [
+          "run_id",
+          "mission_id",
+          "status",
+          "scenario_id",
+          "seed",
+          "tick_delay_ms",
+          "websocket_url"
+        ],
+        "title": "ExecuteResponse"
+      },
+      "ExtractResponse": {
+        "properties": {
+          "mission": {
+            "$ref": "#/components/schemas/MissionResponse"
+          },
+          "proposal": {
+            "$ref": "#/components/schemas/ContractProposalOut"
+          },
+          "llm_attempts": {
+            "items": {
+              "$ref": "#/components/schemas/LLMAttemptOut"
+            },
+            "type": "array",
+            "title": "Llm Attempts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mission",
+          "proposal",
+          "llm_attempts"
+        ],
+        "title": "ExtractResponse"
+      },
+      "Grid": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "default": "unnamed"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description",
+            "default": ""
+          },
+          "width": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Width"
+          },
+          "height": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Height"
+          },
+          "base": {
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Base"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "prefixItems": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ],
+                "type": "array",
+                "maxItems": 2,
+                "minItems": 2
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start",
+            "description": "Take-off cell; defaults to base."
+          },
+          "obstacles": {
+            "items": {
+              "$ref": "#/components/schemas/Region"
+            },
+            "type": "array",
+            "title": "Obstacles"
+          },
+          "restricted_zones": {
+            "items": {
+              "$ref": "#/components/schemas/Region"
+            },
+            "type": "array",
+            "title": "Restricted Zones"
+          },
+          "checkpoints": {
+            "items": {
+              "$ref": "#/components/schemas/Checkpoint"
+            },
+            "type": "array",
+            "title": "Checkpoints"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "width",
+          "height",
+          "base"
+        ],
+        "title": "Grid",
+        "description": "The 2D world. Loaded from the JSON map format documented in docs/contract_dsl.md.\n\nGrids are treated as immutable: runtime changes (new obstacle, closed zone) produce a new\nGrid through `with_obstacle` / `with_restricted_zone`."
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HealthResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ok",
+            "title": "Status",
+            "default": "ok"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "llm_provider": {
+            "type": "string",
+            "title": "Llm Provider"
+          },
+          "fake_mode": {
+            "type": "boolean",
+            "title": "Fake Mode",
+            "description": "True when LLM_PROVIDER=fake: canned replies, no Ollama or API key needed."
+          },
+          "llm_available": {
+            "type": "boolean",
+            "title": "Llm Available"
+          },
+          "database": {
+            "type": "string",
+            "title": "Database"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "llm_provider",
+          "fake_mode",
+          "llm_available",
+          "database"
+        ],
+        "title": "HealthResponse"
+      },
+      "LLMAttemptOut": {
+        "properties": {
+          "attempt": {
+            "type": "integer",
+            "title": "Attempt"
+          },
+          "timestamp": {
+            "type": "string",
+            "title": "Timestamp"
+          },
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "latency_s": {
+            "type": "number",
+            "title": "Latency S"
+          },
+          "ok": {
+            "type": "boolean",
+            "title": "Ok"
+          },
+          "error_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Kind"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "raw_text": {
+            "type": "string",
+            "title": "Raw Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "attempt",
+          "timestamp",
+          "provider",
+          "model",
+          "latency_s",
+          "ok",
+          "raw_text"
+        ],
+        "title": "LLMAttemptOut"
+      },
+      "MapResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "map": {
+            "$ref": "#/components/schemas/Grid"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "map"
+        ],
+        "title": "MapResponse"
+      },
+      "MapSummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "width": {
+            "type": "integer",
+            "title": "Width"
+          },
+          "height": {
+            "type": "integer",
+            "title": "Height"
+          },
+          "checkpoints": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Checkpoints"
+          },
+          "zones": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Zones"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "description",
+          "width",
+          "height",
+          "checkpoints",
+          "zones"
+        ],
+        "title": "MapSummary"
+      },
+      "MissionOutcome": {
+        "type": "string",
+        "enum": [
+          "completed",
+          "partial",
+          "returned_to_base",
+          "holding",
+          "crashed",
+          "not_started"
+        ],
+        "title": "MissionOutcome"
+      },
+      "MissionResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "map_id": {
+            "type": "string",
+            "title": "Map Id"
+          },
+          "instruction": {
+            "type": "string",
+            "title": "Instruction"
+          },
+          "status": {
+            "$ref": "#/components/schemas/MissionStatus"
+          },
+          "drone": {
+            "$ref": "#/components/schemas/DroneConfig"
+          },
+          "contracts": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/NoFlyZone"
+                },
+                {
+                  "$ref": "#/components/schemas/ObstacleAvoidance"
+                },
+                {
+                  "$ref": "#/components/schemas/BatteryReserve"
+                },
+                {
+                  "$ref": "#/components/schemas/WaypointCoverage"
+                },
+                {
+                  "$ref": "#/components/schemas/Sequencing"
+                },
+                {
+                  "$ref": "#/components/schemas/ReturnToBase"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "type",
+                "mapping": {
+                  "battery_reserve": "#/components/schemas/BatteryReserve",
+                  "no_fly_zone": "#/components/schemas/NoFlyZone",
+                  "obstacle_avoidance": "#/components/schemas/ObstacleAvoidance",
+                  "return_to_base": "#/components/schemas/ReturnToBase",
+                  "sequencing": "#/components/schemas/Sequencing",
+                  "waypoint_coverage": "#/components/schemas/WaypointCoverage"
+                }
+              }
+            },
+            "type": "array",
+            "title": "Contracts"
+          },
+          "contracts_confirmed": {
+            "type": "boolean",
+            "title": "Contracts Confirmed",
+            "description": "True only if the operator confirmed exactly the current contracts."
+          },
+          "contracts_hash": {
+            "type": "string",
+            "title": "Contracts Hash",
+            "description": "SHA-256 of the current contracts."
+          },
+          "confirmed_contracts_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed Contracts Hash",
+            "description": "Hash at confirmation time; differs from contracts_hash once edited."
+          },
+          "plan_versions": {
+            "type": "integer",
+            "title": "Plan Versions"
+          },
+          "current_plan_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Plan Version"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "map_id",
+          "instruction",
+          "status",
+          "drone",
+          "contracts",
+          "contracts_confirmed",
+          "contracts_hash",
+          "confirmed_contracts_hash",
+          "plan_versions",
+          "current_plan_version",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "MissionResponse"
+      },
+      "MissionStatus": {
+        "type": "string",
+        "enum": [
+          "draft",
+          "contracts_confirmed",
+          "planned",
+          "verified",
+          "executing",
+          "completed",
+          "aborted"
+        ],
+        "title": "MissionStatus"
+      },
+      "NoFlyZone": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "default": ""
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "type": {
+            "type": "string",
+            "const": "no_fly_zone",
+            "title": "Type",
+            "default": "no_fly_zone"
+          },
+          "zones": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zones"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "NoFlyZone",
+        "description": "Never enter the listed restricted zones (all zones on the map when `zones` is omitted)."
+      },
+      "ObstacleAppears": {
+        "properties": {
+          "tick": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Tick",
+            "description": "Fires once this many ticks have been executed (1 = after the first tick)."
+          },
+          "type": {
+            "type": "string",
+            "const": "obstacle_appears",
+            "title": "Type",
+            "default": "obstacle_appears"
+          },
+          "cell": {
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Cell"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id",
+            "description": "Obstacle id; default 'X<tick>_<x>_<y>'."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "tick",
+          "cell"
+        ],
+        "title": "ObstacleAppears"
+      },
+      "ObstacleAvoidance": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "default": ""
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "type": {
+            "type": "string",
+            "const": "obstacle_avoidance",
+            "title": "Type",
+            "default": "obstacle_avoidance"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ObstacleAvoidance",
+        "description": "Never enter an obstacle cell and never leave the map."
+      },
+      "PlanListResponse": {
+        "properties": {
+          "mission_id": {
+            "type": "string",
+            "title": "Mission Id"
+          },
+          "current_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Version"
+          },
+          "plans": {
+            "items": {
+              "$ref": "#/components/schemas/PlanVersionResponse"
+            },
+            "type": "array",
+            "title": "Plans"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mission_id",
+          "current_version",
+          "plans"
+        ],
+        "title": "PlanListResponse"
+      },
+      "PlanResponse": {
+        "properties": {
+          "mission_id": {
+            "type": "string",
+            "title": "Mission Id"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/PlanVersionResponse"
+          },
+          "llm_attempts": {
+            "items": {
+              "$ref": "#/components/schemas/LLMAttemptOut"
+            },
+            "type": "array",
+            "title": "Llm Attempts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mission_id",
+          "plan",
+          "llm_attempts"
+        ],
+        "title": "PlanResponse"
+      },
+      "PlanSource": {
+        "type": "string",
+        "enum": [
+          "llm",
+          "repair",
+          "manual"
+        ],
+        "title": "PlanSource"
+      },
+      "PlanVersionRequest": {
+        "properties": {
+          "plan_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Version",
+            "description": "Defaults to the current (latest) plan version."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "PlanVersionRequest"
+      },
+      "PlanVersionResponse": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "source": {
+            "$ref": "#/components/schemas/PlanSource"
+          },
+          "parent_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Version"
+          },
+          "actions": {
+            "items": {
+              "$ref": "#/components/schemas/Action"
+            },
+            "type": "array",
+            "title": "Actions"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "source",
+          "parent_version",
+          "actions",
+          "created_at"
+        ],
+        "title": "PlanVersionResponse"
+      },
+      "Region": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "cells": {
+            "anyOf": [
+              {
+                "items": {
+                  "prefixItems": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "integer"
+                    }
+                  ],
+                  "type": "array",
+                  "maxItems": 2,
+                  "minItems": 2
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cells"
+          },
+          "rect": {
+            "anyOf": [
+              {
+                "prefixItems": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "integer"
+                  }
+                ],
+                "type": "array",
+                "maxItems": 4,
+                "minItems": 4
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rect",
+            "description": "Inclusive rectangle [x_min, y_min, x_max, y_max]."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "title": "Region",
+        "description": "A named set of cells, given either as an explicit cell list or as an inclusive rectangle."
+      },
+      "RepairAttemptOut": {
+        "properties": {
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "violation_key": {
+            "type": "string",
+            "title": "Violation Key"
+          },
+          "contract_name": {
+            "type": "string",
+            "title": "Contract Name"
+          },
+          "violation_reason": {
+            "type": "string",
+            "title": "Violation Reason"
+          },
+          "step_index": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step Index"
+          },
+          "method": {
+            "type": "string",
+            "title": "Method",
+            "description": "search (A*) | llm"
+          },
+          "widened_by": {
+            "type": "integer",
+            "title": "Widened By"
+          },
+          "window": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window"
+          },
+          "outcome": {
+            "type": "string",
+            "title": "Outcome"
+          },
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          },
+          "latency_s": {
+            "type": "number",
+            "title": "Latency S"
+          },
+          "llm_calls": {
+            "type": "integer",
+            "title": "Llm Calls"
+          },
+          "severity_before": {
+            "type": "integer",
+            "title": "Severity Before"
+          },
+          "severity_after": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Severity After"
+          }
+        },
+        "type": "object",
+        "required": [
+          "number",
+          "violation_key",
+          "contract_name",
+          "violation_reason",
+          "step_index",
+          "method",
+          "widened_by",
+          "window",
+          "outcome",
+          "detail",
+          "latency_s",
+          "llm_calls",
+          "severity_before",
+          "severity_after"
+        ],
+        "title": "RepairAttemptOut"
+      },
+      "RepairMetrics": {
+        "properties": {
+          "approach": {
+            "type": "string",
+            "title": "Approach",
+            "description": "aegis (targeted repair) or regenerate (full-regeneration baseline)"
+          },
+          "methods_used": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Methods Used",
+            "description": "Method of every attempt, in order."
+          },
+          "attempts": {
+            "type": "integer",
+            "title": "Attempts",
+            "default": 0
+          },
+          "llm_calls": {
+            "type": "integer",
+            "title": "Llm Calls",
+            "default": 0
+          },
+          "latency_s": {
+            "type": "number",
+            "title": "Latency S",
+            "default": 0.0
+          },
+          "original_steps": {
+            "type": "integer",
+            "title": "Original Steps"
+          },
+          "final_steps": {
+            "type": "integer",
+            "title": "Final Steps"
+          },
+          "steps_added": {
+            "type": "integer",
+            "title": "Steps Added"
+          },
+          "steps_removed": {
+            "type": "integer",
+            "title": "Steps Removed"
+          },
+          "steps_changed": {
+            "type": "integer",
+            "title": "Steps Changed",
+            "description": "steps_added + steps_removed (edit size against the original)."
+          },
+          "locked_original": {
+            "type": "integer",
+            "title": "Locked Original",
+            "description": "Steps the verifier marked safe in the original plan."
+          },
+          "locked_kept": {
+            "type": "integer",
+            "title": "Locked Kept",
+            "description": "Of those, how many appear unchanged and in order in the final plan."
+          },
+          "preservation_lcs": {
+            "type": "number",
+            "title": "Preservation Lcs",
+            "description": "LCS(original, final) / original_steps, steps equal only if type, waypoint and target match. The measure for comparing AEGIS with full regeneration (1.0 for an empty plan)."
+          },
+          "preservation_locked": {
+            "type": "number",
+            "title": "Preservation Locked",
+            "description": "locked_kept / original_steps (1.0 for an empty plan)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "approach",
+          "original_steps",
+          "final_steps",
+          "steps_added",
+          "steps_removed",
+          "steps_changed",
+          "locked_original",
+          "locked_kept",
+          "preservation_lcs",
+          "preservation_locked"
+        ],
+        "title": "RepairMetrics",
+        "description": "The numbers the evaluation needs, for one repair run."
+      },
+      "RepairRecord": {
+        "properties": {
+          "tick": {
+            "type": "integer",
+            "title": "Tick"
+          },
+          "decision": {
+            "$ref": "#/components/schemas/DecisionKind"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "accepted | rejected | not_run (skipping alone made the plan safe)"
+          },
+          "methods": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Methods"
+          },
+          "attempts": {
+            "type": "integer",
+            "title": "Attempts",
+            "default": 0
+          },
+          "llm_calls": {
+            "type": "integer",
+            "title": "Llm Calls",
+            "default": 0
+          },
+          "latency_s": {
+            "type": "number",
+            "title": "Latency S",
+            "default": 0.0
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "skipped": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Skipped"
+          },
+          "remaining_before": {
+            "items": {
+              "$ref": "#/components/schemas/Action"
+            },
+            "type": "array",
+            "title": "Remaining Before"
+          },
+          "remaining_after": {
+            "items": {
+              "$ref": "#/components/schemas/Action"
+            },
+            "type": "array",
+            "title": "Remaining After"
+          },
+          "preservation_lcs": {
+            "type": "number",
+            "title": "Preservation Lcs",
+            "description": "Of the remaining plan, before vs after."
+          }
+        },
+        "type": "object",
+        "required": [
+          "tick",
+          "decision",
+          "status",
+          "message",
+          "remaining_before",
+          "remaining_after",
+          "preservation_lcs"
+        ],
+        "title": "RepairRecord"
+      },
+      "RepairResponse": {
+        "properties": {
+          "mission_id": {
+            "type": "string",
+            "title": "Mission Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "accepted",
+              "rejected"
+            ],
+            "title": "Status"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "original_version": {
+            "type": "integer",
+            "title": "Original Version"
+          },
+          "final_version": {
+            "type": "integer",
+            "title": "Final Version",
+            "description": "The new plan version if the repair was accepted and changed the plan."
+          },
+          "final_plan": {
+            "items": {
+              "$ref": "#/components/schemas/Action"
+            },
+            "type": "array",
+            "title": "Final Plan"
+          },
+          "attempts": {
+            "items": {
+              "$ref": "#/components/schemas/RepairAttemptOut"
+            },
+            "type": "array",
+            "title": "Attempts"
+          },
+          "metrics": {
+            "$ref": "#/components/schemas/RepairMetrics"
+          },
+          "final_verification": {
+            "$ref": "#/components/schemas/VerificationResponse"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mission_id",
+          "status",
+          "message",
+          "original_version",
+          "final_version",
+          "final_plan",
+          "attempts",
+          "metrics",
+          "final_verification"
+        ],
+        "title": "RepairResponse"
+      },
+      "ReturnToBase": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "default": ""
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "type": {
+            "type": "string",
+            "const": "return_to_base",
+            "title": "Type",
+            "default": "return_to_base"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ReturnToBase",
+        "description": "The plan ends with the drone at base."
+      },
+      "RunResponse": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "title": "Run Id"
+          },
+          "mission_id": {
+            "type": "string",
+            "title": "Mission Id"
+          },
+          "scenario_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scenario Id"
+          },
+          "seed": {
+            "type": "integer",
+            "title": "Seed"
+          },
+          "tick_delay_ms": {
+            "type": "integer",
+            "title": "Tick Delay Ms"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "running",
+              "finished",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunResult"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Present once status is 'finished'."
+          }
+        },
+        "type": "object",
+        "required": [
+          "run_id",
+          "mission_id",
+          "scenario_id",
+          "seed",
+          "tick_delay_ms",
+          "status",
+          "created_at",
+          "finished_at"
+        ],
+        "title": "RunResponse"
+      },
+      "RunResult": {
+        "properties": {
+          "metrics": {
+            "$ref": "#/components/schemas/RuntimeMetrics"
+          },
+          "detections": {
+            "items": {
+              "$ref": "#/components/schemas/Detection"
+            },
+            "type": "array",
+            "title": "Detections"
+          },
+          "repairs": {
+            "items": {
+              "$ref": "#/components/schemas/RepairRecord"
+            },
+            "type": "array",
+            "title": "Repairs"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/EventRecord"
+            },
+            "type": "array",
+            "title": "Events"
+          },
+          "actual_violations": {
+            "items": {
+              "$ref": "#/components/schemas/ActualViolation"
+            },
+            "type": "array",
+            "title": "Actual Violations"
+          },
+          "contract_adaptations": {
+            "items": {
+              "$ref": "#/components/schemas/ContractAdaptation"
+            },
+            "type": "array",
+            "title": "Contract Adaptations"
+          },
+          "repair_triggered": {
+            "type": "boolean",
+            "title": "Repair Triggered",
+            "description": "At least one repair was triggered during the run."
+          },
+          "operator_review_needed": {
+            "type": "boolean",
+            "title": "Operator Review Needed",
+            "description": "A contract was RELAXED mid-flight (a checkpoint dropped, coverage or ordering no longer checked, a zone removed); the operator should review it. Tightenings (e.g. a newly closed zone avoided) are listed but do not set it."
+          },
+          "executed": {
+            "items": {
+              "$ref": "#/components/schemas/Action"
+            },
+            "type": "array",
+            "title": "Executed",
+            "description": "The plan as actually flown."
+          },
+          "original_plan": {
+            "items": {
+              "$ref": "#/components/schemas/Action"
+            },
+            "type": "array",
+            "title": "Original Plan"
+          },
+          "path": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "title": "Path",
+            "description": "Drone position after every tick (index = tick)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "metrics",
+          "detections",
+          "repairs",
+          "events",
+          "actual_violations",
+          "contract_adaptations",
+          "repair_triggered",
+          "operator_review_needed",
+          "executed",
+          "original_plan",
+          "path"
+        ],
+        "title": "RunResult"
+      },
+      "RuntimeMetrics": {
+        "properties": {
+          "approach": {
+            "type": "string",
+            "title": "Approach"
+          },
+          "scenario": {
+            "type": "string",
+            "title": "Scenario"
+          },
+          "seed": {
+            "type": "integer",
+            "title": "Seed"
+          },
+          "ticks": {
+            "type": "integer",
+            "title": "Ticks"
+          },
+          "violation_detected": {
+            "type": "boolean",
+            "title": "Violation Detected"
+          },
+          "detections": {
+            "type": "integer",
+            "title": "Detections"
+          },
+          "detection_lead_ticks": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detection Lead Ticks",
+            "description": "Of the first detection."
+          },
+          "detection_lead_steps": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detection Lead Steps",
+            "description": "Of the first detection."
+          },
+          "repairs_triggered": {
+            "type": "integer",
+            "title": "Repairs Triggered"
+          },
+          "repair_triggered": {
+            "type": "boolean",
+            "title": "Repair Triggered",
+            "description": "At least one repair was triggered (counted separately from operator_review_needed)."
+          },
+          "repair_success": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repair Success",
+            "description": "None if no repair was needed; else every repair accepted."
+          },
+          "repair_methods": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Repair Methods"
+          },
+          "repair_attempts": {
+            "type": "integer",
+            "title": "Repair Attempts"
+          },
+          "repair_llm_calls": {
+            "type": "integer",
+            "title": "Repair Llm Calls"
+          },
+          "repair_latency_s": {
+            "type": "number",
+            "title": "Repair Latency S"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/MissionOutcome"
+          },
+          "operator_needed": {
+            "type": "boolean",
+            "title": "Operator Needed"
+          },
+          "checkpoints_planned": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Checkpoints Planned"
+          },
+          "checkpoints_done": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Checkpoints Done"
+          },
+          "checkpoints_skipped": {
+            "items": {
+              "$ref": "#/components/schemas/SkippedCheckpoint"
+            },
+            "type": "array",
+            "title": "Checkpoints Skipped"
+          },
+          "actual_violations": {
+            "type": "integer",
+            "title": "Actual Violations"
+          },
+          "actual_violation_kinds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Actual Violation Kinds"
+          },
+          "battery_start": {
+            "type": "number",
+            "title": "Battery Start"
+          },
+          "battery_final": {
+            "type": "number",
+            "title": "Battery Final"
+          },
+          "battery_min": {
+            "type": "number",
+            "title": "Battery Min"
+          },
+          "battery_reserve": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Battery Reserve",
+            "description": "Highest reserve level among battery contracts."
+          },
+          "planned_battery_used": {
+            "type": "number",
+            "title": "Planned Battery Used",
+            "description": "What the original plan uses in the original world."
+          },
+          "battery_used": {
+            "type": "number",
+            "title": "Battery Used"
+          },
+          "extra_battery_used": {
+            "type": "number",
+            "title": "Extra Battery Used",
+            "description": "battery_used - planned_battery_used (negative = used less)."
+          },
+          "contract_adaptations": {
+            "type": "integer",
+            "title": "Contract Adaptations",
+            "description": "Number of mid-flight contract adaptations (both kinds)."
+          },
+          "contract_tightenings": {
+            "type": "integer",
+            "title": "Contract Tightenings",
+            "description": "Adaptations that made a contract stricter (no review needed).",
+            "default": 0
+          },
+          "contract_relaxations": {
+            "type": "integer",
+            "title": "Contract Relaxations",
+            "description": "Adaptations that stopped checking something.",
+            "default": 0
+          },
+          "operator_review_needed": {
+            "type": "boolean",
+            "title": "Operator Review Needed",
+            "description": "True if any contract was RELAXED mid-flight (tightenings alone do not set it)."
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "approach",
+          "scenario",
+          "seed",
+          "ticks",
+          "violation_detected",
+          "detections",
+          "detection_lead_ticks",
+          "detection_lead_steps",
+          "repairs_triggered",
+          "repair_triggered",
+          "repair_success",
+          "repair_methods",
+          "repair_attempts",
+          "repair_llm_calls",
+          "repair_latency_s",
+          "outcome",
+          "operator_needed",
+          "checkpoints_planned",
+          "checkpoints_done",
+          "checkpoints_skipped",
+          "actual_violations",
+          "actual_violation_kinds",
+          "battery_start",
+          "battery_final",
+          "battery_min",
+          "battery_reserve",
+          "planned_battery_used",
+          "battery_used",
+          "extra_battery_used",
+          "contract_adaptations",
+          "operator_review_needed",
+          "message"
+        ],
+        "title": "RuntimeMetrics",
+        "description": "The per-run numbers the evaluation needs."
+      },
+      "ScenarioSummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "map_id": {
+            "type": "string",
+            "title": "Map Id"
+          },
+          "seed": {
+            "type": "integer",
+            "title": "Seed"
+          },
+          "events": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/ObstacleAppears"
+                },
+                {
+                  "$ref": "#/components/schemas/ZoneCloses"
+                },
+                {
+                  "$ref": "#/components/schemas/ZoneOpens"
+                },
+                {
+                  "$ref": "#/components/schemas/BatteryDrainChange"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "type",
+                "mapping": {
+                  "battery_drain_change": "#/components/schemas/BatteryDrainChange",
+                  "obstacle_appears": "#/components/schemas/ObstacleAppears",
+                  "zone_closes": "#/components/schemas/ZoneCloses",
+                  "zone_opens": "#/components/schemas/ZoneOpens"
+                }
+              }
+            },
+            "type": "array",
+            "title": "Events"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "description",
+          "map_id",
+          "seed",
+          "events"
+        ],
+        "title": "ScenarioSummary"
+      },
+      "Sequencing": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "default": ""
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "type": {
+            "type": "string",
+            "const": "sequencing",
+            "title": "Type",
+            "default": "sequencing"
+          },
+          "order": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "minItems": 2,
+            "title": "Order"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "order"
+        ],
+        "title": "Sequencing",
+        "description": "Checkpoints must be inspected in the given order: order[i] before order[i+1].\n\nThis is a precedence rule only; it does not require the checkpoints to be inspected at all\n(combine it with WaypointCoverage for that)."
+      },
+      "SkippedCheckpoint": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "tick": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tick",
+            "description": "Tick at which the skip was decided."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "reason"
+        ],
+        "title": "SkippedCheckpoint"
+      },
+      "State": {
+        "properties": {
+          "index": {
+            "type": "integer",
+            "title": "Index",
+            "description": "Position of this state in the trace (0 = initial state)."
+          },
+          "step": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step",
+            "description": "Plan step (action index) that produced this state; None for the initial state."
+          },
+          "position": {
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "type": "array",
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Position"
+          },
+          "touched": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "title": "Touched",
+            "description": "Other cells the straight flight line touched on the way into this state (it passed exactly through a cell corner). Safety checks treat them like `position`.",
+            "default": []
+          },
+          "battery": {
+            "type": "number",
+            "title": "Battery"
+          },
+          "inspected": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Inspected",
+            "description": "Checkpoints inspected so far, in order.",
+            "default": []
+          },
+          "status": {
+            "$ref": "#/components/schemas/StateStatus"
+          },
+          "inspecting": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inspecting",
+            "description": "Checkpoint inspected in this very state, if any."
+          }
+        },
+        "type": "object",
+        "required": [
+          "index",
+          "step",
+          "position",
+          "battery",
+          "status"
+        ],
+        "title": "State",
+        "description": "The drone's situation at one point of a trace."
+      },
+      "StateStatus": {
+        "type": "string",
+        "enum": [
+          "start",
+          "moving",
+          "arrived",
+          "inspecting"
+        ],
+        "title": "StateStatus"
+      },
+      "StepStatus": {
+        "properties": {
+          "index": {
+            "type": "integer",
+            "title": "Index"
+          },
+          "action": {
+            "$ref": "#/components/schemas/Action"
+          },
+          "safe": {
+            "type": "boolean",
+            "title": "Safe"
+          },
+          "violated_by": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Violated By",
+            "description": "Names of the contracts this step breaks."
+          }
+        },
+        "type": "object",
+        "required": [
+          "index",
+          "action",
+          "safe"
+        ],
+        "title": "StepStatus",
+        "description": "Whether one plan step is safe. Repair keeps safe steps locked and only edits unsafe ones."
+      },
+      "UpdateContractsRequest": {
+        "properties": {
+          "contracts": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/NoFlyZone"
+                },
+                {
+                  "$ref": "#/components/schemas/ObstacleAvoidance"
+                },
+                {
+                  "$ref": "#/components/schemas/BatteryReserve"
+                },
+                {
+                  "$ref": "#/components/schemas/WaypointCoverage"
+                },
+                {
+                  "$ref": "#/components/schemas/Sequencing"
+                },
+                {
+                  "$ref": "#/components/schemas/ReturnToBase"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "type",
+                "mapping": {
+                  "battery_reserve": "#/components/schemas/BatteryReserve",
+                  "no_fly_zone": "#/components/schemas/NoFlyZone",
+                  "obstacle_avoidance": "#/components/schemas/ObstacleAvoidance",
+                  "return_to_base": "#/components/schemas/ReturnToBase",
+                  "sequencing": "#/components/schemas/Sequencing",
+                  "waypoint_coverage": "#/components/schemas/WaypointCoverage"
+                }
+              }
+            },
+            "type": "array",
+            "title": "Contracts",
+            "description": "The full new contract list (replaces the current one; unconfirmed until confirmed)."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "contracts"
+        ],
+        "title": "UpdateContractsRequest"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "VerificationResponse": {
+        "properties": {
+          "mission_id": {
+            "type": "string",
+            "title": "Mission Id"
+          },
+          "plan_version": {
+            "type": "integer",
+            "title": "Plan Version"
+          },
+          "passed": {
+            "type": "boolean",
+            "title": "Passed"
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/ContractCheck"
+            },
+            "type": "array",
+            "title": "Checks",
+            "description": "One per contract: pass/fail and how many states violate it."
+          },
+          "violations": {
+            "items": {
+              "$ref": "#/components/schemas/Counterexample"
+            },
+            "type": "array",
+            "title": "Violations",
+            "description": "Counterexamples: the first state that breaks each failing contract."
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/StepStatus"
+            },
+            "type": "array",
+            "title": "Steps",
+            "description": "Every plan step, safe or not, and which contracts it breaks."
+          },
+          "safe_steps": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Safe Steps"
+          },
+          "unsafe_steps": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Unsafe Steps"
+          },
+          "trace": {
+            "items": {
+              "$ref": "#/components/schemas/State"
+            },
+            "type": "array",
+            "title": "Trace",
+            "description": "The replayed flight, one state per tick (state 0 = take-off)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "mission_id",
+          "plan_version",
+          "passed",
+          "checks",
+          "violations",
+          "steps",
+          "safe_steps",
+          "unsafe_steps",
+          "trace"
+        ],
+        "title": "VerificationResponse"
+      },
+      "WaypointCoverage": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "default": ""
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "type": {
+            "type": "string",
+            "const": "waypoint_coverage",
+            "title": "Type",
+            "default": "waypoint_coverage"
+          },
+          "checkpoints": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checkpoints"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "WaypointCoverage",
+        "description": "Every listed checkpoint is inspected at some point (all checkpoints when omitted)."
+      },
+      "ZoneCloses": {
+        "properties": {
+          "tick": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Tick",
+            "description": "Fires once this many ticks have been executed (1 = after the first tick)."
+          },
+          "type": {
+            "type": "string",
+            "const": "zone_closes",
+            "title": "Type",
+            "default": "zone_closes"
+          },
+          "zone_id": {
+            "type": "string",
+            "title": "Zone Id"
+          },
+          "cells": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Cells"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "tick",
+          "zone_id",
+          "cells"
+        ],
+        "title": "ZoneCloses"
+      },
+      "ZoneOpens": {
+        "properties": {
+          "tick": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Tick",
+            "description": "Fires once this many ticks have been executed (1 = after the first tick)."
+          },
+          "type": {
+            "type": "string",
+            "const": "zone_opens",
+            "title": "Type",
+            "default": "zone_opens"
+          },
+          "zone_id": {
+            "type": "string",
+            "title": "Zone Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "tick",
+          "zone_id"
+        ],
+        "title": "ZoneOpens"
+      },
+      "WSCheckpointSkipped": {
+        "properties": {
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "seq": {
+            "description": "0, 1, 2, ... in sending order.",
+            "title": "Seq",
+            "type": "integer"
+          },
+          "tick": {
+            "description": "Simulation tick the message belongs to.",
+            "title": "Tick",
+            "type": "integer"
+          },
+          "type": {
+            "const": "checkpoint_skipped",
+            "default": "checkpoint_skipped",
+            "title": "Type",
+            "type": "string"
+          },
+          "checkpoint": {
+            "$ref": "#/components/schemas/SkippedCheckpoint"
+          }
+        },
+        "required": [
+          "run_id",
+          "seq",
+          "tick",
+          "checkpoint"
+        ],
+        "title": "WSCheckpointSkipped",
+        "type": "object"
+      },
+      "WSContractAdapted": {
+        "properties": {
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "seq": {
+            "description": "0, 1, 2, ... in sending order.",
+            "title": "Seq",
+            "type": "integer"
+          },
+          "tick": {
+            "description": "Simulation tick the message belongs to.",
+            "title": "Tick",
+            "type": "integer"
+          },
+          "type": {
+            "const": "contract_adapted",
+            "default": "contract_adapted",
+            "title": "Type",
+            "type": "string"
+          },
+          "adaptation": {
+            "$ref": "#/components/schemas/ContractAdaptation"
+          }
+        },
+        "required": [
+          "run_id",
+          "seq",
+          "tick",
+          "adaptation"
+        ],
+        "title": "WSContractAdapted",
+        "type": "object"
+      },
+      "WSDetection": {
+        "properties": {
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "seq": {
+            "description": "0, 1, 2, ... in sending order.",
+            "title": "Seq",
+            "type": "integer"
+          },
+          "tick": {
+            "description": "Simulation tick the message belongs to.",
+            "title": "Tick",
+            "type": "integer"
+          },
+          "type": {
+            "const": "detection",
+            "default": "detection",
+            "title": "Type",
+            "type": "string"
+          },
+          "detection": {
+            "$ref": "#/components/schemas/Detection"
+          }
+        },
+        "required": [
+          "run_id",
+          "seq",
+          "tick",
+          "detection"
+        ],
+        "title": "WSDetection",
+        "type": "object"
+      },
+      "WSEvent": {
+        "properties": {
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "seq": {
+            "description": "0, 1, 2, ... in sending order.",
+            "title": "Seq",
+            "type": "integer"
+          },
+          "tick": {
+            "description": "Simulation tick the message belongs to.",
+            "title": "Tick",
+            "type": "integer"
+          },
+          "type": {
+            "const": "event",
+            "default": "event",
+            "title": "Type",
+            "type": "string"
+          },
+          "event": {
+            "discriminator": {
+              "mapping": {
+                "battery_drain_change": "#/components/schemas/BatteryDrainChange",
+                "obstacle_appears": "#/components/schemas/ObstacleAppears",
+                "zone_closes": "#/components/schemas/ZoneCloses",
+                "zone_opens": "#/components/schemas/ZoneOpens"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ObstacleAppears"
+              },
+              {
+                "$ref": "#/components/schemas/ZoneCloses"
+              },
+              {
+                "$ref": "#/components/schemas/ZoneOpens"
+              },
+              {
+                "$ref": "#/components/schemas/BatteryDrainChange"
+              }
+            ],
+            "title": "Event"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "seq",
+          "tick",
+          "event",
+          "description"
+        ],
+        "title": "WSEvent",
+        "type": "object"
+      },
+      "WSOutcome": {
+        "description": "Always the last message of a run.",
+        "properties": {
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "seq": {
+            "description": "0, 1, 2, ... in sending order.",
+            "title": "Seq",
+            "type": "integer"
+          },
+          "tick": {
+            "description": "Simulation tick the message belongs to.",
+            "title": "Tick",
+            "type": "integer"
+          },
+          "type": {
+            "const": "outcome",
+            "default": "outcome",
+            "title": "Type",
+            "type": "string"
+          },
+          "outcome": {
+            "description": "completed | partial | returned_to_base | holding | crashed | not_started | error",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "operator_review_needed": {
+            "title": "Operator Review Needed",
+            "type": "boolean"
+          },
+          "metrics": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RuntimeMetrics"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None only when outcome is 'error'."
+          }
+        },
+        "required": [
+          "run_id",
+          "seq",
+          "tick",
+          "outcome",
+          "message",
+          "operator_review_needed",
+          "metrics"
+        ],
+        "title": "WSOutcome",
+        "type": "object"
+      },
+      "WSRepairResult": {
+        "properties": {
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "seq": {
+            "description": "0, 1, 2, ... in sending order.",
+            "title": "Seq",
+            "type": "integer"
+          },
+          "tick": {
+            "description": "Simulation tick the message belongs to.",
+            "title": "Tick",
+            "type": "integer"
+          },
+          "type": {
+            "const": "repair_result",
+            "default": "repair_result",
+            "title": "Type",
+            "type": "string"
+          },
+          "repair": {
+            "$ref": "#/components/schemas/RepairRecord"
+          }
+        },
+        "required": [
+          "run_id",
+          "seq",
+          "tick",
+          "repair"
+        ],
+        "title": "WSRepairResult",
+        "type": "object"
+      },
+      "WSRepairStarted": {
+        "properties": {
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "seq": {
+            "description": "0, 1, 2, ... in sending order.",
+            "title": "Seq",
+            "type": "integer"
+          },
+          "tick": {
+            "description": "Simulation tick the message belongs to.",
+            "title": "Tick",
+            "type": "integer"
+          },
+          "type": {
+            "const": "repair_started",
+            "default": "repair_started",
+            "title": "Type",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "remaining_plan": {
+            "items": {
+              "$ref": "#/components/schemas/Action"
+            },
+            "title": "Remaining Plan",
+            "type": "array"
+          }
+        },
+        "required": [
+          "run_id",
+          "seq",
+          "tick",
+          "reason",
+          "remaining_plan"
+        ],
+        "title": "WSRepairStarted",
+        "type": "object"
+      },
+      "WSState": {
+        "description": "Sent once per tick (and once for tick 0, before take-off).",
+        "properties": {
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "seq": {
+            "description": "0, 1, 2, ... in sending order.",
+            "title": "Seq",
+            "type": "integer"
+          },
+          "tick": {
+            "description": "Simulation tick the message belongs to.",
+            "title": "Tick",
+            "type": "integer"
+          },
+          "type": {
+            "const": "state",
+            "default": "state",
+            "title": "Type",
+            "type": "string"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "As-flown index of the action that produced this state (None at tick 0).",
+            "title": "Step"
+          },
+          "action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Action"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "position": {
+            "maxItems": 2,
+            "minItems": 2,
+            "prefixItems": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "integer"
+              }
+            ],
+            "title": "Position",
+            "type": "array"
+          },
+          "touched": {
+            "items": {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array"
+            },
+            "title": "Touched",
+            "type": "array"
+          },
+          "battery": {
+            "title": "Battery",
+            "type": "number"
+          },
+          "status": {
+            "$ref": "#/components/schemas/StateStatus"
+          },
+          "inspected": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Inspected",
+            "type": "array"
+          }
+        },
+        "required": [
+          "run_id",
+          "seq",
+          "tick",
+          "step",
+          "action",
+          "position",
+          "touched",
+          "battery",
+          "status",
+          "inspected"
+        ],
+        "title": "WSState",
+        "type": "object"
+      },
+      "WSMessage": {
+        "description": "Any message on WS /ws/runs/{run_id}. The last one is always WSOutcome.",
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/WSState"
+          },
+          {
+            "$ref": "#/components/schemas/WSEvent"
+          },
+          {
+            "$ref": "#/components/schemas/WSDetection"
+          },
+          {
+            "$ref": "#/components/schemas/WSRepairStarted"
+          },
+          {
+            "$ref": "#/components/schemas/WSRepairResult"
+          },
+          {
+            "$ref": "#/components/schemas/WSContractAdapted"
+          },
+          {
+            "$ref": "#/components/schemas/WSCheckpointSkipped"
+          },
+          {
+            "$ref": "#/components/schemas/WSOutcome"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "type",
+          "mapping": {
+            "state": "#/components/schemas/WSState",
+            "event": "#/components/schemas/WSEvent",
+            "detection": "#/components/schemas/WSDetection",
+            "repair_started": "#/components/schemas/WSRepairStarted",
+            "repair_result": "#/components/schemas/WSRepairResult",
+            "contract_adapted": "#/components/schemas/WSContractAdapted",
+            "checkpoint_skipped": "#/components/schemas/WSCheckpointSkipped",
+            "outcome": "#/components/schemas/WSOutcome"
+          }
+        }
+      }
+    }
+  }
+}

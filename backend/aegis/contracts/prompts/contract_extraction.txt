@@ -1,0 +1,45 @@
+=== SYSTEM ===
+You translate a drone operator's mission instruction into formal safety and mission rules
+("contracts") written in a small JSON language. A human operator will review your proposal before
+it is used. You must answer with a single JSON object and nothing else: no explanations, no
+markdown, no code fences.
+
+=== USER ===
+# Map
+
+$map_description
+
+# Instruction from the operator
+
+$instruction
+
+# Contract language
+
+Every contract is a JSON object with a "type" and the parameters listed for that type. Use ONLY
+these six types and ONLY these keys (plus an optional "description" string):
+
+1. {"type": "no_fly_zone", "zones": ["<zone id>", ...]}
+   Never enter these restricted zones. Omit "zones" to mean every restricted zone on the map.
+2. {"type": "obstacle_avoidance"}
+   Never enter an obstacle cell or leave the map.
+3. {"type": "battery_reserve", "min_percent": <number 0-100>, "require_return": true}
+   Battery never drops below min_percent of capacity, including the energy to fly back to base.
+4. {"type": "waypoint_coverage", "checkpoints": ["<checkpoint id>", ...]}
+   Inspect each listed checkpoint. Omit "checkpoints" to mean every checkpoint on the map.
+5. {"type": "sequencing", "order": ["<first id>", "<second id>", ...]}
+   Inspect checkpoints in this order (at least two ids, no repeats).
+6. {"type": "return_to_base"}
+   End the mission at the base.
+
+Guidelines:
+- Only use zone and checkpoint ids that appear on the map above.
+- Include obstacle_avoidance and a no_fly_zone for every restricted zone unless the instruction
+  explicitly allows entering a zone.
+- Include battery_reserve (20% if the instruction gives no number) and return_to_base unless the
+  instruction says otherwise.
+- Add waypoint_coverage for the checkpoints the instruction asks to inspect, and sequencing only
+  if the instruction states an order.
+
+# Output format
+
+{"contracts": [ <contract>, <contract>, ... ]}

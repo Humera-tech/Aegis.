@@ -1,0 +1,113 @@
+{
+ "name": "battery_depletion_before_return",
+ "description": "Modelled on the incident type 'battery depletion before return': a headwind raises energy use by 60% on the way out, so the planned route would no longer get home with the reserve.",
+ "map": {
+  "name": "incident_battery_map",
+  "description": "16x6 long survey strip",
+  "width": 16,
+  "height": 6,
+  "base": [
+   0,
+   0
+  ],
+  "obstacles": [
+   {
+    "id": "B1",
+    "rect": [
+     7,
+     2,
+     8,
+     5
+    ]
+   }
+  ],
+  "restricted_zones": [
+   {
+    "id": "Z1",
+    "rect": [
+     3,
+     4,
+     4,
+     5
+    ]
+   }
+  ],
+  "checkpoints": [
+   {
+    "id": "F1",
+    "pos": [
+     15,
+     5
+    ]
+   },
+   {
+    "id": "F2",
+    "pos": [
+     12,
+     0
+    ]
+   }
+  ]
+ },
+ "drone": {
+  "battery_capacity": 70
+ },
+ "contracts": [
+  {
+   "type": "obstacle_avoidance"
+  },
+  {
+   "type": "no_fly_zone"
+  },
+  {
+   "type": "battery_reserve",
+   "min_percent": 20
+  },
+  {
+   "type": "waypoint_coverage"
+  },
+  {
+   "type": "return_to_base"
+  }
+ ],
+ "plan": [
+  {
+   "type": "inspect",
+   "waypoint": [
+    12,
+    0
+   ],
+   "target": "F2"
+  },
+  {
+   "type": "inspect",
+   "waypoint": [
+    15,
+    5
+   ],
+   "target": "F1"
+  },
+  {
+   "type": "move",
+   "waypoint": [
+    8,
+    1
+   ]
+  },
+  {
+   "type": "return_to_base",
+   "waypoint": [
+    0,
+    0
+   ]
+  }
+ ],
+ "seed": 0,
+ "events": [
+  {
+   "type": "battery_drain_change",
+   "tick": 10,
+   "multiplier": 1.6
+  }
+ ]
+}

@@ -1,0 +1,80 @@
+{
+  "name": "battery_drain_increase",
+  "description": "Battery capacity 50 (reserve 20% = 10). After C1 the battery starts draining 1.5x as fast as planned, so the planned route home would end at 9.5. Expected: remaining route repaired (shorter way home) to keep the reserve, or early return; battery never below 10.",
+  "map": "small_field",
+  "drone": {
+    "battery_capacity": 50
+  },
+  "contracts": [
+    {
+      "type": "no_fly_zone"
+    },
+    {
+      "type": "obstacle_avoidance"
+    },
+    {
+      "type": "battery_reserve",
+      "min_percent": 20
+    },
+    {
+      "type": "waypoint_coverage"
+    },
+    {
+      "type": "sequencing",
+      "order": [
+        "C1",
+        "C2"
+      ]
+    },
+    {
+      "type": "return_to_base"
+    }
+  ],
+  "plan": [
+    {
+      "type": "inspect",
+      "waypoint": [
+        1,
+        6
+      ],
+      "target": "C1"
+    },
+    {
+      "type": "inspect",
+      "waypoint": [
+        6,
+        6
+      ],
+      "target": "C2"
+    },
+    {
+      "type": "move",
+      "waypoint": [
+        7,
+        6
+      ]
+    },
+    {
+      "type": "move",
+      "waypoint": [
+        7,
+        0
+      ]
+    },
+    {
+      "type": "return_to_base",
+      "waypoint": [
+        0,
+        0
+      ]
+    }
+  ],
+  "seed": 0,
+  "events": [
+    {
+      "type": "battery_drain_change",
+      "tick": 8,
+      "multiplier": 1.5
+    }
+  ]
+}

@@ -1,8 +1,40 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "aegis"
 version = "0.1.0"
 description = "Verification and targeted repair of LLM-generated mission plans"
 requires-python = ">=3.10"
+# Loose lower bounds here; exact versions that were tested are pinned in requirements.txt.
+dependencies = [
+    "pydantic>=2.7",
+    "fastapi>=0.110",
+    "uvicorn[standard]>=0.29",
+    "sqlalchemy>=2.0",
+    "python-dotenv>=1.0",
+    "pyyaml>=6.0",
+    "httpx>=0.27",
+    "ollama>=0.3",
+    "anthropic>=0.30",
+    "openai>=1.30",
+]
+
+[project.optional-dependencies]
+eval = ["numpy", "pandas", "matplotlib", "jupyter"]
+dev = ["pytest>=8"]
+
+[tool.setuptools.packages.find]
+include = ["aegis*", "api*", "evaluation*"]
+
+[tool.setuptools.package-data]
+"*" = ["prompts/*.txt"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"
+markers = [
+    "ollama: needs a running local Ollama server with the configured model (skipped otherwise)",
+]

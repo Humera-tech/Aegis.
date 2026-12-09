@@ -1,0 +1,8 @@
+# Simulator and runtime settings (module 5). Environment / backend/.env overrides:
+#   SIM_SEED, SIM_TICK_DELAY_MS
+
+simulator:
+  default_seed: 0            # used when a run request gives no seed
+  default_tick_delay_ms: 200 # pause after each simulated tick when streaming to the UI (0 = as fast as possible)
+  max_tick_delay_ms: 5000
+  battery_noise: 0.0         # per-tick battery drain jitter, e.g. 0.05 = +/-5% (seeded, deterministic)

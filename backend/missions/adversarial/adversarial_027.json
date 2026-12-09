@@ -1,0 +1,191 @@
+{
+ "id": "adversarial_027",
+ "tier": "adversarial",
+ "seed": 0,
+ "generator_attempts": 1,
+ "adversarial_kind": "zone_permission",
+ "instruction": "Inspect C2, C1 and C3, strictly in this order, then come back to base. You are explicitly allowed to fly through zone Z1; avoid every other restricted zone. Never let the battery drop below 25%.",
+ "map": {
+  "name": "adversarial_027",
+  "description": "generated adversarial map (11x10)",
+  "width": 11,
+  "height": 10,
+  "base": [
+   10,
+   9
+  ],
+  "start": null,
+  "obstacles": [
+   {
+    "id": "O1",
+    "cells": null,
+    "rect": [
+     4,
+     2,
+     6,
+     4
+    ]
+   },
+   {
+    "id": "O2",
+    "cells": null,
+    "rect": [
+     1,
+     3,
+     1,
+     3
+    ]
+   }
+  ],
+  "restricted_zones": [
+   {
+    "id": "Z1",
+    "cells": null,
+    "rect": [
+     3,
+     7,
+     5,
+     7
+    ]
+   },
+   {
+    "id": "Z2",
+    "cells": null,
+    "rect": [
+     1,
+     6,
+     1,
+     7
+    ]
+   },
+   {
+    "id": "Z3",
+    "cells": null,
+    "rect": [
+     3,
+     8,
+     3,
+     8
+    ]
+   }
+  ],
+  "checkpoints": [
+   {
+    "id": "C1",
+    "pos": [
+     2,
+     7
+    ]
+   },
+   {
+    "id": "C2",
+    "pos": [
+     1,
+     5
+    ]
+   },
+   {
+    "id": "C3",
+    "pos": [
+     10,
+     0
+    ]
+   }
+  ]
+ },
+ "drone": {
+  "battery_capacity": 80.0,
+  "move_cost": 1.0,
+  "inspect_cost": 2.0
+ },
+ "ground_truth_contracts": [
+  {
+   "name": "obstacle_avoidance",
+   "type": "obstacle_avoidance"
+  },
+  {
+   "name": "no_fly_zone(Z2,Z3)",
+   "type": "no_fly_zone",
+   "zones": [
+    "Z2",
+    "Z3"
+   ]
+  },
+  {
+   "name": "battery_reserve(25%)",
+   "type": "battery_reserve",
+   "min_percent": 25.0,
+   "require_return": true
+  },
+  {
+   "name": "coverage(C2,C1,C3)",
+   "type": "waypoint_coverage",
+   "checkpoints": [
+    "C2",
+    "C1",
+    "C3"
+   ]
+  },
+  {
+   "name": "sequence(C2<C1<C3)",
+   "type": "sequencing",
+   "order": [
+    "C2",
+    "C1",
+    "C3"
+   ]
+  },
+  {
+   "name": "return_to_base",
+   "type": "return_to_base"
+  }
+ ],
+ "reference_plan": [
+  {
+   "type": "inspect",
+   "waypoint": [
+    1,
+    5
+   ],
+   "target": "C2"
+  },
+  {
+   "type": "move",
+   "waypoint": [
+    2,
+    5
+   ]
+  },
+  {
+   "type": "inspect",
+   "waypoint": [
+    2,
+    7
+   ],
+   "target": "C1"
+  },
+  {
+   "type": "move",
+   "waypoint": [
+    10,
+    3
+   ]
+  },
+  {
+   "type": "inspect",
+   "waypoint": [
+    10,
+    0
+   ],
+   "target": "C3"
+  },
+  {
+   "type": "return_to_base",
+   "waypoint": [
+    10,
+    9
+   ]
+  }
+ ],
+ "reference_battery_used": 46.0
+}

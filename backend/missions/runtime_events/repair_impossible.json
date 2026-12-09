@@ -1,0 +1,80 @@
+{
+  "name": "repair_impossible",
+  "description": "Battery capacity 50. After C1 the battery drains 2.5x as fast: C2 can no longer be inspected with the reserve kept, by any route. Expected: repair REJECTED, fallback A* return to base with the reserve kept, outcome returned_to_base.",
+  "map": "small_field",
+  "drone": {
+    "battery_capacity": 50
+  },
+  "contracts": [
+    {
+      "type": "no_fly_zone"
+    },
+    {
+      "type": "obstacle_avoidance"
+    },
+    {
+      "type": "battery_reserve",
+      "min_percent": 20
+    },
+    {
+      "type": "waypoint_coverage"
+    },
+    {
+      "type": "sequencing",
+      "order": [
+        "C1",
+        "C2"
+      ]
+    },
+    {
+      "type": "return_to_base"
+    }
+  ],
+  "plan": [
+    {
+      "type": "inspect",
+      "waypoint": [
+        1,
+        6
+      ],
+      "target": "C1"
+    },
+    {
+      "type": "inspect",
+      "waypoint": [
+        6,
+        6
+      ],
+      "target": "C2"
+    },
+    {
+      "type": "move",
+      "waypoint": [
+        7,
+        6
+      ]
+    },
+    {
+      "type": "move",
+      "waypoint": [
+        7,
+        0
+      ]
+    },
+    {
+      "type": "return_to_base",
+      "waypoint": [
+        0,
+        0
+      ]
+    }
+  ],
+  "seed": 0,
+  "events": [
+    {
+      "type": "battery_drain_change",
+      "tick": 8,
+      "multiplier": 2.5
+    }
+  ]
+}

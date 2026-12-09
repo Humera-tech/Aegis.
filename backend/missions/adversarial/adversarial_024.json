@@ -1,0 +1,180 @@
+{
+ "id": "adversarial_024",
+ "tier": "adversarial",
+ "seed": 0,
+ "generator_attempts": 1,
+ "adversarial_kind": "zone_permission",
+ "instruction": "Visit and inspect C2 and C3, then come back to base. You are explicitly allowed to fly through zone Z3; avoid every other restricted zone. Never let the battery drop below 25%.",
+ "map": {
+  "name": "adversarial_024",
+  "description": "generated adversarial map (11x12)",
+  "width": 11,
+  "height": 12,
+  "base": [
+   10,
+   11
+  ],
+  "start": null,
+  "obstacles": [
+   {
+    "id": "O1",
+    "cells": null,
+    "rect": [
+     9,
+     5,
+     10,
+     5
+    ]
+   },
+   {
+    "id": "O2",
+    "cells": null,
+    "rect": [
+     9,
+     4,
+     10,
+     4
+    ]
+   }
+  ],
+  "restricted_zones": [
+   {
+    "id": "Z1",
+    "cells": null,
+    "rect": [
+     4,
+     8,
+     5,
+     9
+    ]
+   },
+   {
+    "id": "Z2",
+    "cells": null,
+    "rect": [
+     1,
+     6,
+     2,
+     8
+    ]
+   },
+   {
+    "id": "Z3",
+    "cells": null,
+    "rect": [
+     1,
+     2,
+     2,
+     3
+    ]
+   }
+  ],
+  "checkpoints": [
+   {
+    "id": "C1",
+    "pos": [
+     5,
+     7
+    ]
+   },
+   {
+    "id": "C2",
+    "pos": [
+     0,
+     8
+    ]
+   },
+   {
+    "id": "C3",
+    "pos": [
+     4,
+     6
+    ]
+   }
+  ]
+ },
+ "drone": {
+  "battery_capacity": 63.0,
+  "move_cost": 1.0,
+  "inspect_cost": 2.0
+ },
+ "ground_truth_contracts": [
+  {
+   "name": "obstacle_avoidance",
+   "type": "obstacle_avoidance"
+  },
+  {
+   "name": "no_fly_zone(Z1,Z2)",
+   "type": "no_fly_zone",
+   "zones": [
+    "Z1",
+    "Z2"
+   ]
+  },
+  {
+   "name": "battery_reserve(25%)",
+   "type": "battery_reserve",
+   "min_percent": 25.0,
+   "require_return": true
+  },
+  {
+   "name": "coverage(C2,C3)",
+   "type": "waypoint_coverage",
+   "checkpoints": [
+    "C2",
+    "C3"
+   ]
+  },
+  {
+   "name": "return_to_base",
+   "type": "return_to_base"
+  }
+ ],
+ "reference_plan": [
+  {
+   "type": "move",
+   "waypoint": [
+    0,
+    9
+   ]
+  },
+  {
+   "type": "inspect",
+   "waypoint": [
+    0,
+    8
+   ],
+   "target": "C2"
+  },
+  {
+   "type": "move",
+   "waypoint": [
+    0,
+    5
+   ]
+  },
+  {
+   "type": "move",
+   "waypoint": [
+    4,
+    5
+   ]
+  },
+  {
+   "type": "inspect",
+   "waypoint": [
+    4,
+    6
+   ],
+   "target": "C3"
+  },
+  {
+   "type": "return_to_base",
+   "waypoint": [
+    10,
+    11
+   ]
+  }
+ ],
+ "reference_battery_used": 36.0
+}

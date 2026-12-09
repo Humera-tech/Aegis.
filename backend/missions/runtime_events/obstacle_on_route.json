@@ -1,0 +1,80 @@
+{
+  "name": "obstacle_on_route",
+  "description": "An obstacle appears at (3,6), on the leg C1 -> C2, while the drone is still flying to C1. Expected: detected before reaching it, A* detour, mission completes.",
+  "map": "small_field",
+  "contracts": [
+    {
+      "type": "no_fly_zone"
+    },
+    {
+      "type": "obstacle_avoidance"
+    },
+    {
+      "type": "battery_reserve",
+      "min_percent": 20
+    },
+    {
+      "type": "waypoint_coverage"
+    },
+    {
+      "type": "sequencing",
+      "order": [
+        "C1",
+        "C2"
+      ]
+    },
+    {
+      "type": "return_to_base"
+    }
+  ],
+  "plan": [
+    {
+      "type": "inspect",
+      "waypoint": [
+        1,
+        6
+      ],
+      "target": "C1"
+    },
+    {
+      "type": "inspect",
+      "waypoint": [
+        6,
+        6
+      ],
+      "target": "C2"
+    },
+    {
+      "type": "move",
+      "waypoint": [
+        7,
+        6
+      ]
+    },
+    {
+      "type": "move",
+      "waypoint": [
+        7,
+        0
+      ]
+    },
+    {
+      "type": "return_to_base",
+      "waypoint": [
+        0,
+        0
+      ]
+    }
+  ],
+  "seed": 0,
+  "events": [
+    {
+      "type": "obstacle_appears",
+      "tick": 4,
+      "cell": [
+        3,
+        6
+      ]
+    }
+  ]
+}

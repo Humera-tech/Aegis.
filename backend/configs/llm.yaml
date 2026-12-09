@@ -1,0 +1,19 @@
+# LLM settings. Environment variables (or backend/.env) override these:
+#   LLM_PROVIDER, LLM_TEMPERATURE, LLM_MAX_RETRIES, OLLAMA_HOST, OLLAMA_MODEL
+# Precedence: environment > .env > this file > defaults in aegis/llm/client.py.
+
+provider: ollama          # ollama | fake   (anthropic | openai once their provider file is written)
+temperature: 0.0
+max_retries: 2            # extra attempts after malformed JSON / schema errors (so 3 calls max)
+use_json_schema: true     # ask the provider to constrain output to the JSON schema, if it supports it
+log_dir: data/llm_logs    # every raw LLM response is appended here as JSON lines; null to disable
+
+ollama:
+  host: http://localhost:11434
+  model: llama3.1:8b      # small local model; qwen2.5:7b also works well for JSON
+  timeout_s: 120
+
+# Hosted provider (not implemented yet). Write the class in aegis/llm/providers/<name>.py,
+# then add its section here, e.g.:
+# anthropic:
+#   model: <model id>
