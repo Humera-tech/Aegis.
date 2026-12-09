@@ -68,7 +68,7 @@ are illustrations of those types; they do not reproduce or document any specific
    `latency_s` in the comparison experiments count only what happens after the initial plan.
 5. **Every method uses the ground-truth contracts.** The planning and repair experiments therefore
    measure planning and repair, not extraction. Extraction is measured separately.
-6. **The repair budget comes from `configs/repair.yaml`.**
+6. **The repair budget comes from the `repair:` section of `configs/verifier.yaml`.**
    - AEGIS gets 3 attempts per violation and at most 12 in total.
    - Full regeneration gets `--max-attempts` (default 3) new plans after the initial one.
 7. **Nothing is tuned per method or per mission.** No method sees a result before running.
@@ -238,13 +238,19 @@ Reported per approach, and by source, event type and tier:
 The false-alarm rate is the share of AEGIS runs with a triggered repair in which the
 `no_monitor` run of the same world finished with no actual violation.
 
-`repair_triggered` and `operator_review_needed` are separate fields. A zone closing anywhere adapts
-the "avoid every zone" contract, so it sets the review flag even when no repair is needed.
+`repair_triggered` and `operator_review_needed` are separate fields. Every contract adaptation is
+recorded (`contract_tightenings`, `contract_relaxations`). Only relaxations set the review flag:
+- a checkpoint skipped;
+- coverage or ordering no longer checked;
+- a zone removed.
+
+A zone closing (a tightening) does not set it.
 
 Runtime repair uses search only unless `--provider fake|ollama` adds an LLM repairer.
 
 Columns `first_detection_reason` and `first_detection_names_preexisting_feature` record what the
-first detection blamed. `summary.json` has `aegis_false_alarms_by_cause`. See the known issue below.
+first detection blamed. `summary.json` has `aegis_false_alarms_by_cause`. See "Fixed: mid-leg
+re-check false alarms" below.
 
 ### 7. Verification accuracy: `run_verification_accuracy.py --plans 5000`
 
@@ -322,20 +328,34 @@ python evaluation/experiments/run_runtime.py --provider ollama --events-per-miss
 python evaluation/make_plots.py
 ```
 
-## Known issue found by these experiments: mid-leg re-check false alarms
+## Fixed: mid-leg re-check false alarms
 
-When an event arrives while the drone is between two waypoints, the runtime monitor re-verifies the
-remaining plan starting from the drone's current cell
-(`RuntimeMonitor._check` -> `Verifier.verify(remaining, initial=state)`).
+The first full runtime run found a defect in the runtime monitor. Its results are kept in
+`evaluation/results/run_runtime/before_monitor_fix/`.
 
-That re-draws the rest of the current leg as a new straight line from the current cell. The new
-line can clip the corner of an obstacle or zone that the committed leg never touches. The flight
-that `no_monitor` actually makes on the original leg is safe.
+When an event arrived mid-leg, the monitor re-checked the rest of the leg as a new straight line
+from the drone's current cell. That line can clip the corner of an obstacle or zone that the drone's
+real line never touches. A passing check also moved the drone onto that new line.
 
-In the full runtime run (611 runs), AEGIS triggered 181 repairs. 18 of them were false alarms, and
-17 of those 18 blamed a pre-existing map feature rather than the event. Every one of those 17 was
-on a reference plan that had verified safe.
+The effects:
+- 18 repairs in 611 runs were false alarms. 17 of them blamed a pre-existing map feature on a
+  reference plan that had verified safe.
+- 12 real hazards were dodged without being recorded: the new line happened to miss them, so no
+  repair was counted.
 
-The monitor is not fixed here, because that would change runtime behaviour. The likely fix is to
-check the rest of the committed leg as already-planned cells, instead of re-drawing it. With that
-fix, the measured false-alarm rate should fall to about 1 in 181.
+The fix: the simulator and the verifier now share `trace_builder.remaining_path`, and the re-check
+continues the drone's original leg. See `docs/runtime.md`, "What the re-check covers".
+
+Before vs after (611 runs each, same seeds):
+
+| AEGIS | before | after |
+|---|---|---|
+| runs with an actual violation | 0 | 0 |
+| repairs triggered | 181 | 175 |
+| false alarms | 18 (9.9%) | 0 (0%) |
+| review flags | 342 | 145 |
+| detection lead, mean / median (ticks) | 11.8 / 9 | 12.9 / 11 |
+
+The review-flag count also changed for a second reason. `operator_review_needed` is now set only
+by contract relaxations; tightenings no longer set it. See `docs/runtime.md`, "Contract adaptations
+and operator review".
