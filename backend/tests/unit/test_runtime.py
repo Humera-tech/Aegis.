@@ -257,6 +257,7 @@ def test_skipped_checkpoint_records_contract_adaptations_for_review():
     assert run.operator_review_needed and run.metrics.operator_review_needed
     by_name = {a.contract_name: a for a in run.contract_adaptations}
     zone, cov, seq = by_name["no_fly_zone"], by_name["coverage"], by_name["sequence(C1<C2)"]
+    assert (zone.kind, cov.kind, seq.kind) == ("tightening", "relaxation", "relaxation")
     assert zone.change == "modified" and zone.adapted.zones == ["R1", "Z2"] and "Z2" in zone.why
     assert zone.original == s.contracts[0]                       # exactly the confirmed contract
     assert cov.change == "modified" and cov.adapted.checkpoints == ["C1"] and cov.original.checkpoints is None
@@ -268,11 +269,38 @@ def test_skipped_checkpoint_records_contract_adaptations_for_review():
 
 def test_closed_and_opened_zones_are_recorded_even_without_a_repair():
     run = run_aegis(sc("event_far_from_route"))
-    assert run.repairs == [] and run.operator_review_needed
-    assert [(a.tick, a.what) for a in run.contract_adaptations] == [
-        (9, "zones: ['R1'] -> ['R1', 'Z3']"),
-        (12, "zones: ['R1', 'Z3'] -> ['Z3']"),
+    assert run.repairs == [] and run.operator_review_needed  # R1 opening removed a zone: a relaxation
+    assert [(a.tick, a.what, a.kind) for a in run.contract_adaptations] == [
+        (9, "zones: ['R1'] -> ['R1', 'Z3']", "tightening"),
+        (12, "zones: ['R1', 'Z3'] -> ['Z3']", "relaxation"),
     ]
+    assert (run.metrics.contract_tightenings, run.metrics.contract_relaxations) == (1, 1)
+
+
+def test_a_closed_zone_alone_is_a_tightening_and_needs_no_review():
+    s = sc("event_far_from_route")
+    run = run_aegis(s.with_events([e for e in s.events if e.type == "zone_closes"]))
+    assert [(a.change, a.kind) for a in run.contract_adaptations] == [("modified", "tightening")]
+    assert not run.operator_review_needed and not run.metrics.operator_review_needed
+    assert (run.metrics.contract_adaptations, run.metrics.contract_tightenings) == (1, 1)
+    # the same holds when the closed zone forces a repair: recorded, repaired, not flagged
+    run = run_aegis(sc("zone_closes_on_route"))
+    assert run.repair_triggered and run.contract_adaptations
+    assert all(a.kind == "tightening" for a in run.contract_adaptations) and not run.operator_review_needed
+
+
+def test_adaptation_kind_rules():
+    from aegis.contracts.templates import NoFlyZone, Sequencing, WaypointCoverage
+    from aegis.runtime.monitor import adaptation_kind
+
+    assert adaptation_kind("added", None, NoFlyZone(zones=["Z9"])) == "tightening"
+    assert adaptation_kind("dropped", Sequencing(order=["A", "B"]), None) == "relaxation"
+    assert adaptation_kind("modified", NoFlyZone(zones=["R1"]), NoFlyZone(zones=["R1", "Z2"])) == "tightening"
+    assert adaptation_kind("modified", NoFlyZone(zones=["R1", "Z2"]), NoFlyZone(zones=["Z2"])) == "relaxation"
+    assert adaptation_kind("modified", NoFlyZone(zones=["R1"]), NoFlyZone(zones=["Z2"])) == "relaxation"  # swap
+    assert adaptation_kind("modified", WaypointCoverage(checkpoints=["C1", "C2"]),
+                           WaypointCoverage(checkpoints=["C1"])) == "relaxation"
+    assert adaptation_kind("modified", Sequencing(order=["A", "B", "C"]), Sequencing(order=["A", "C"])) == "relaxation"
 
 
 def test_return_to_base_fallback_records_the_contracts_it_stops_checking():
@@ -281,6 +309,7 @@ def test_return_to_base_fallback_records_the_contracts_it_stops_checking():
     assert {(a.contract_name, a.change) for a in run.contract_adaptations} == {
         ("coverage", "dropped"), ("sequence(C1<C2)", "dropped")}
     assert all("returning to base" in a.why for a in run.contract_adaptations)
+    assert all(a.kind == "relaxation" for a in run.contract_adaptations)
 
 
 def test_no_adaptation_means_no_review_flag():
