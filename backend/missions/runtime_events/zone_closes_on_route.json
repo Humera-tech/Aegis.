@@ -1,0 +1,87 @@
+{
+  "name": "zone_closes_on_route",
+  "description": "Zone Z1 closes over (7,2)-(7,3), on the planned leg (7,6) -> (7,0), while the drone flies C1 -> C2. Expected: route repaired around Z1 (and R1), mission completes.",
+  "map": "small_field",
+  "contracts": [
+    {
+      "type": "no_fly_zone"
+    },
+    {
+      "type": "obstacle_avoidance"
+    },
+    {
+      "type": "battery_reserve",
+      "min_percent": 20
+    },
+    {
+      "type": "waypoint_coverage"
+    },
+    {
+      "type": "sequencing",
+      "order": [
+        "C1",
+        "C2"
+      ]
+    },
+    {
+      "type": "return_to_base"
+    }
+  ],
+  "plan": [
+    {
+      "type": "inspect",
+      "waypoint": [
+        1,
+        6
+      ],
+      "target": "C1"
+    },
+    {
+      "type": "inspect",
+      "waypoint": [
+        6,
+        6
+      ],
+      "target": "C2"
+    },
+    {
+      "type": "move",
+      "waypoint": [
+        7,
+        6
+      ]
+    },
+    {
+      "type": "move",
+      "waypoint": [
+        7,
+        0
+      ]
+    },
+    {
+      "type": "return_to_base",
+      "waypoint": [
+        0,
+        0
+      ]
+    }
+  ],
+  "seed": 0,
+  "events": [
+    {
+      "type": "zone_closes",
+      "tick": 10,
+      "zone_id": "Z1",
+      "cells": [
+        [
+          7,
+          2
+        ],
+        [
+          7,
+          3
+        ]
+      ]
+    }
+  ]
+}
