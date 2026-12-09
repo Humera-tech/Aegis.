@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Iterable
+from typing import TYPE_CHECKING, Iterable
 
 from aegis.contracts.compiler import CompiledContract, compile_contracts
 from aegis.contracts.schema import Contract
@@ -11,11 +11,23 @@ from aegis.core.grid import Grid
 from aegis.core.plan import ActionType, Plan
 from aegis.core.state import DroneConfig, State, StateStatus
 from aegis.core.trace import ExecutionTrace
-from aegis.verifier.counterexample import WELL_FORMED, Counterexample, build_counterexample, explain
-from aegis.verifier.ltlf import Evaluator, atoms, violation_points
+from aegis.verifier.counterexample import (
+    INSPECT_WRONG_CELL,
+    RETURN_NOT_AT_BASE,
+    UNKNOWN_CHECKPOINT,
+    WAYPOINT_OUT_OF_BOUNDS,
+    WELL_FORMED,
+    Counterexample,
+    build_counterexample,
+    explain,
+)
+from aegis.verifier.ltlf import And, Evaluator, Globally, Labels, atoms, violation_points
 from aegis.verifier.propositions import PropositionLabeler
 from aegis.verifier.result import ContractCheck, StepStatus, VerificationResult
-from aegis.verifier.trace_builder import build_trace
+from aegis.verifier.trace_builder import HeadProgress, build_trace
+
+if TYPE_CHECKING:
+    from aegis.core.mission import Mission
 
 # Contracts whose failure cannot be pinned on one step: "C2 is never inspected" is a missing step,
 # not a wrong one. Their counterexamples have step_index=None and they do not mark steps unsafe.
@@ -35,10 +47,18 @@ class Verifier:
         self.labeler = PropositionLabeler(grid, self.drone)
         self._atoms = set().union(*(atoms(c.formula) for c in self.compiled)) if self.compiled else set()
 
-    def verify(self, plan: Plan, initial: State | None = None, first_step: int = 0) -> VerificationResult:
+    @classmethod
+    def for_mission(cls, mission: "Mission") -> "Verifier":
+        """Verifier for a mission; refuses if its contracts are unconfirmed or changed since confirmation."""
+        return cls(mission.grid, mission.require_confirmed_contracts(), mission.drone)
+
+    def verify(
+        self, plan: Plan, initial: State | None = None, first_step: int = 0, head: HeadProgress | None = None
+    ) -> VerificationResult:
         """Verify `plan`. With `initial`/`first_step`, verify the remaining part of a plan from the
-        middle of a mission (used by the runtime monitor)."""
-        trace = build_trace(plan, self.grid, self.drone, initial=initial, first_step=first_step)
+        middle of a mission (used by the runtime monitor); with `head`, the first action continues
+        the drone's ORIGINAL leg (trace_builder.remaining_path) instead of a new line from here."""
+        trace = build_trace(plan, self.grid, self.drone, initial=initial, first_step=first_step, head=head)
         labels = self.labeler.label(trace, self._atoms)
 
         checks: list[ContractCheck] = []
@@ -53,7 +73,13 @@ class Verifier:
             ev = Evaluator(cc.formula, labels)
             first = ev.first_violation(0)
             checks.append(
-                ContractCheck(name=cc.name, type=cc.contract.type.value, formula=cc.formula_text, passed=first is None)
+                ContractCheck(
+                    name=cc.name,
+                    type=cc.contract.type.value,
+                    formula=cc.formula_text,
+                    passed=first is None,
+                    violation_count=0 if first is None else violation_count(cc.formula, labels),
+                )
             )
             if first is None:
                 continue
@@ -112,7 +138,7 @@ def check_well_formed(plan: Plan, grid: Grid, trace: ExecutionTrace, first_step:
     waypoint, a return_to_base whose waypoint is not the base."""
     problems: list[Counterexample] = []
 
-    def report(step: int, reason: str, want_status: StateStatus | None = None) -> None:
+    def report(step: int, reason: str, issue: str, want_status: StateStatus | None = None) -> None:
         states = trace.states_for_step(step)
         state = next((s for s in states if s.status == want_status), states[-1]) if want_status else states[-1]
         problems.append(
@@ -125,6 +151,7 @@ def check_well_formed(plan: Plan, grid: Grid, trace: ExecutionTrace, first_step:
                 plan=plan,
                 reason=reason,
                 first_step=first_step,
+                issue=issue,
             )
         )
 
@@ -132,17 +159,27 @@ def check_well_formed(plan: Plan, grid: Grid, trace: ExecutionTrace, first_step:
         step = first_step + k
         wp = f"({a.waypoint[0]},{a.waypoint[1]})"
         if not grid.in_bounds(a.waypoint):
-            report(step, f"step {step} ({a.describe()}): waypoint {wp} is outside the {grid.width}x{grid.height} map")
+            report(step, f"step {step} ({a.describe()}): waypoint {wp} is outside the {grid.width}x{grid.height} map", WAYPOINT_OUT_OF_BOUNDS)
         if a.type == ActionType.INSPECT:
             cp = grid.checkpoint(a.target or "")
             if cp is None:
-                report(step, f"step {step} inspects unknown checkpoint {a.target!r}", StateStatus.INSPECTING)
+                report(step, f"step {step} inspects unknown checkpoint {a.target!r}", UNKNOWN_CHECKPOINT, StateStatus.INSPECTING)
             elif cp.pos != a.waypoint:
                 report(
                     step,
                     f"step {step} inspects {a.target} at {wp}, but {a.target} is at ({cp.pos[0]},{cp.pos[1]})",
+                    INSPECT_WRONG_CELL,
                     StateStatus.INSPECTING,
                 )
         if a.type == ActionType.RETURN_TO_BASE and a.waypoint != grid.base:
-            report(step, f"step {step} returns to {wp}, but base is at ({grid.base[0]},{grid.base[1]})")
+            report(step, f"step {step} returns to {wp}, but base is at ({grid.base[0]},{grid.base[1]})", RETURN_NOT_AT_BASE)
     return problems
+
+
+def violation_count(formula, labels: Labels) -> int:
+    """Size of a failure: violating states of G(f), failing conjuncts of an And, else 1 (0 if it holds)."""
+    if isinstance(formula, Globally):
+        return len(violation_points(formula, labels))
+    if isinstance(formula, And):
+        return sum(1 for part in formula.args if not Evaluator(part, labels).holds(0))
+    return 0 if Evaluator(formula, labels).holds(0) else 1
