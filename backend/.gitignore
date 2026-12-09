@@ -6,5 +6,6 @@ __pycache__/
 .ipynb_checkpoints/
 data/*.db
 data/llm_logs/
+data/repair_logs/
 evaluation/results/*
 !evaluation/results/.gitkeep
