@@ -54,6 +54,9 @@ class TickRecord(BaseModel):
     completed_step: bool = Field(description="This tick finished the action.")
 
 
+from aegis.verifier.trace_builder import HeadProgress  # noqa: E402
+
+
 class Simulator(ABC):
     """Executes a plan step by step. One tick = one cell flown, one inspection, or one
     zero-length arrival (the same states the verifier's trace builder produces)."""
@@ -89,10 +92,17 @@ class Simulator(ABC):
     def history(self) -> list[TickRecord]:
         return []
 
+    @property
+    def head_progress(self) -> "HeadProgress | None":
+        """How far the drone is through the first remaining action (None: not started / nothing left).
+        The runtime monitor passes this to the verifier, so it checks the leg the drone is really on."""
+        return None
+
     @abstractmethod
     def load_plan(self, actions: Sequence[Action]) -> None:
-        """Replace the remaining actions. The first one is flown in a straight line from the
-        drone's current cell (so the drone flies exactly what a re-verification from here checked)."""
+        """Replace the remaining actions (after a repair). The first one is flown in a straight line
+        from the drone's current cell; a re-verification of the new plan from here (no head
+        progress) checks exactly that line."""
 
     @abstractmethod
     def set_world(self, world: World) -> None:
