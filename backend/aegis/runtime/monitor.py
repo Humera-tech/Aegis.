@@ -4,7 +4,9 @@ AEGIS at runtime (approach "aegis"):
   - The monitor keeps its own world model (map + drain multiplier), updated from the events it
     observes. Before take-off, after every completed step, and immediately when an event fires,
     it re-verifies the REMAINING plan from the drone's current state with the verifier's
-    mid-mission re-check (Verifier.verify(plan, initial=state, first_step=k)).
+    mid-mission re-check (Verifier.verify(plan, initial=state, first_step=k, head=progress)). Mid-leg,
+    the check covers the rest of the ORIGINAL leg, exactly the cells the simulator will fly
+    (trace_builder.remaining_path is shared by both); only a repair puts the drone on a new line.
   - A failed check is a detection: the violation lies ahead in the remaining trace, so it is
     caught before the drone gets there. detection_lead_ticks / detection_lead_steps say how far.
   - The drone then pauses and runtime/resume.py decides: skip unreachable checkpoints, repair the
@@ -106,14 +108,21 @@ class RepairRecord(BaseModel):
     preservation_lcs: float = Field(description="Of the remaining plan, before vs after.")
 
 
+TIGHTENING, RELAXATION = "tightening", "relaxation"
+
+
 class ContractAdaptation(BaseModel):
     """One mid-flight change to the contracts the monitor checks against. The mission's confirmed
-    contracts (and their hash) are never modified: these are runtime adaptations, recorded so the
-    operator can review them after the flight."""
+    contracts (and their hash) are never modified: these are runtime adaptations, all recorded.
+    Only RELAXATIONS (something the operator asked for is no longer checked) need operator review;
+    tightenings (e.g. a newly closed zone is avoided too) only make the mission safer."""
 
     tick: int
     contract_name: str
     change: str = Field(description="added | modified | dropped")
+    kind: str = Field(description="tightening (stricter: e.g. a closed zone added; recorded, no review needed) | "
+                                  "relaxation (something is no longer checked: a checkpoint dropped, coverage or "
+                                  "ordering removed, a zone removed; the operator should review it)")
     what: str = Field(description="What changed, e.g. \"zones: ['R1'] -> ['R1', 'Z1']\".")
     why: str = Field(description="The event or decision that caused it.")
     original: Contract | None = Field(description="The contract as confirmed by the operator (None if added at runtime).")
@@ -129,6 +138,27 @@ def effective_contract(c: Contract, grid: Grid) -> Contract:
     if isinstance(c, WaypointCoverage) and c.checkpoints is None:
         return c.model_copy(update={"checkpoints": list(grid.checkpoint_ids)})
     return c
+
+
+def adaptation_kind(change: str, before: Contract | None, after: Contract | None) -> str:
+    """tightening or relaxation, from the contract as checked before and after (effective form).
+
+    - added contract: tightening (one more thing is checked);
+    - dropped contract: relaxation (coverage / ordering / a no-fly list no longer checked);
+    - modified: a list that only GREW (zones added to a no-fly list) is a tightening; one that lost
+      anything (zone removed, checkpoint no longer required, order shortened) is a relaxation.
+    Any other modification counts as a relaxation, so an unforeseen change is always reviewed.
+    """
+    if change == "added":
+        return TIGHTENING
+    if change == "dropped" or before is None or after is None:
+        return RELAXATION
+    if isinstance(before, NoFlyZone) and isinstance(after, NoFlyZone):
+        b, a = set(before.zones or []), set(after.zones or [])
+        rest = {"zones", "name", "description"}
+        others_same = before.model_dump(exclude=rest) == after.model_dump(exclude=rest)
+        return TIGHTENING if b <= a and others_same else RELAXATION
+    return RELAXATION
 
 
 def _describe_change(old: dict, new: dict) -> str:
@@ -176,8 +206,10 @@ class RuntimeMetrics(BaseModel):
     planned_battery_used: float = Field(description="What the original plan uses in the original world.")
     battery_used: float
     extra_battery_used: float = Field(description="battery_used - planned_battery_used (negative = used less).")
-    contract_adaptations: int = Field(description="Number of mid-flight contract adaptations.")
-    operator_review_needed: bool = Field(description="True if any contract was adapted mid-flight.")
+    contract_adaptations: int = Field(description="Number of mid-flight contract adaptations (both kinds).")
+    contract_tightenings: int = Field(default=0, description="Adaptations that made a contract stricter (no review needed).")
+    contract_relaxations: int = Field(default=0, description="Adaptations that stopped checking something.")
+    operator_review_needed: bool = Field(description="True if any contract was RELAXED mid-flight (tightenings alone do not set it).")
     message: str
 
 
@@ -189,7 +221,7 @@ class RuntimeRun(BaseModel):
     actual_violations: list[ActualViolation]
     contract_adaptations: list[ContractAdaptation] = Field(default_factory=list)
     repair_triggered: bool = Field(default=False, description="At least one repair was triggered during the run.")
-    operator_review_needed: bool = Field(default=False, description="True if any contract was adapted mid-flight.")
+    operator_review_needed: bool = Field(default=False, description="True if any contract was RELAXED mid-flight.")
     executed: list[Action] = Field(description="The as-flown plan: steps actually completed, in order.")
     original_plan: list[Action]
     ticks: list[TickRecord]
@@ -392,15 +424,18 @@ class RuntimeMonitor:
             after = now.get(name)
             if after is None:
                 new.append(ContractAdaptation(tick=tick, contract_name=name, change="dropped",
+                                              kind=adaptation_kind("dropped", before, None),
                                               what=f"no longer checked ({before.summary()})", why=why,
                                               original=self._confirmed.get(name), adapted=None))
             elif after != before:
                 what = _describe_change(before.model_dump(mode="json"), after.model_dump(mode="json"))
-                new.append(ContractAdaptation(tick=tick, contract_name=name, change="modified", what=what, why=why,
+                new.append(ContractAdaptation(tick=tick, contract_name=name, change="modified",
+                                              kind=adaptation_kind("modified", before, after), what=what, why=why,
                                               original=self._confirmed.get(name), adapted=after))
         for name, after in now.items():
             if name not in self._effective:
                 new.append(ContractAdaptation(tick=tick, contract_name=name, change="added",
+                                              kind=adaptation_kind("added", None, after),
                                               what=f"added: {after.summary()}", why=why,
                                               original=self._confirmed.get(name), adapted=after))
         self._effective = now
@@ -423,12 +458,15 @@ class RuntimeMonitor:
         remaining = sim.remaining
         k = len(sim.executed)
         state = sim.state
-        result = Verifier(grid, contracts, drone).verify(Plan(actions=remaining), initial=state, first_step=k)
+        # Check EXACTLY what the drone will fly if nothing changes: the rest of its current leg (the
+        # original line, not a new one from here), then the following legs (trace_builder.remaining_path,
+        # shared with the simulator).
+        result = Verifier(grid, contracts, drone).verify(Plan(actions=remaining), initial=state, first_step=k,
+                                                         head=sim.head_progress)
         for ev in events or []:
             ev.remaining_plan_affected = not result.passed
         if result.passed:
-            sim.load_plan(remaining)  # fly exactly what was just verified (matters mid-leg)
-            return
+            return  # nothing changes: the drone carries on along the leg that was just checked
 
         v = result.violations[0]  # the earliest one along the remaining trace
         self.detections.append(Detection(
@@ -522,6 +560,7 @@ class RuntimeMonitor:
             MissionOutcome.CRASHED: "flight ended: " + (actual[-1].detail if actual else "crashed"),
         }.get(outcome, outcome.value)
 
+        relaxed = sum(a.kind == RELAXATION for a in self.adaptations)
         metrics = RuntimeMetrics(
             approach=self.approach, scenario=self.name, seed=self.seed, ticks=sim.tick_count,
             violation_detected=bool(self.detections), detections=len(self.detections),
@@ -541,13 +580,14 @@ class RuntimeMonitor:
             battery_reserve=max((reserve_level(self.drone, p) for p in reserves), default=None),
             planned_battery_used=planned_used, battery_used=used,
             extra_battery_used=round(used - planned_used, 6),
-            contract_adaptations=len(self.adaptations), operator_review_needed=bool(self.adaptations),
+            contract_adaptations=len(self.adaptations), contract_tightenings=len(self.adaptations) - relaxed,
+            contract_relaxations=relaxed, operator_review_needed=relaxed > 0,
             message=message,
         )
         return RuntimeRun(
             metrics=metrics, detections=self.detections, repairs=self.repairs, events=self.event_records,
             actual_violations=actual, contract_adaptations=self.adaptations,
-            repair_triggered=bool(self.repairs), operator_review_needed=bool(self.adaptations), executed=sim.executed, original_plan=self.plan, ticks=sim.history,
+            repair_triggered=bool(self.repairs), operator_review_needed=relaxed > 0, executed=sim.executed, original_plan=self.plan, ticks=sim.history,
         )
 
 
