@@ -18,6 +18,12 @@ class ContractCheck(BaseModel):
     type: str
     formula: str
     passed: bool
+    violation_count: int = Field(
+        default=0,
+        description="How badly it fails: violating states for an invariant G(...), failing parts for a "
+        "conjunction (e.g. missing checkpoints, out-of-order pairs), else 1. 0 when passed. The repair "
+        "loop uses it to tell whether an attempt made progress.",
+    )
 
 
 class StepStatus(BaseModel):
