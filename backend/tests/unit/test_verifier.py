@@ -292,3 +292,38 @@ def test_verify_remaining_plan_from_mid_mission(grid):
     cex = r2.first_violation
     assert cex.step_index == 3 and cex.reason == "step 3 (move to (7,0)) flies into obstacle CRANE at (7,3)"
     assert r2.safe_steps == [2, 4] and r2.unsafe_steps == [3]
+
+
+# ----------------------------------------------------------------------------- data the repair loop relies on
+
+
+def test_well_formed_issue_codes(grid):
+    r = verify(plan(inspect("C1", 1, 5), inspect("C9", 1, 6), move(9, 0), rtb(0, 1)), grid, [])
+    assert [v.issue for v in r.violations] == [
+        "inspect_wrong_cell", "unknown_checkpoint", "waypoint_out_of_bounds", "return_not_at_base"
+    ]
+    assert verify(GOOD_PLAN, grid, [ReturnToBase()]).checks[0].violation_count == 0
+
+
+def test_violation_counts(grid):
+    # step 2 crosses R1 in two states; coverage misses one checkpoint; never returns.
+    p = plan(inspect("C1", 1, 6), move(6, 6), move(6, 1))
+    counts = {c.name: c.violation_count for c in verify(p, grid, ALL_CONTRACTS).checks}
+    assert counts == {
+        "no_fly_zone": 2, "obstacle_avoidance": 0, "battery_reserve(20%)": 0,
+        "coverage": 1, "sequence(C1<C2)": 0, "return_to_base": 1,
+    }
+
+
+def test_safety_rules_match_the_verifier(grid):
+    from aegis.verifier.propositions import SafetyRules
+
+    rules = SafetyRules(grid, DroneConfig(), [NoFlyZone(zones=["R1"]), BatteryReserve(min_percent=20)])
+    assert rules.cell_blocked((5, 3)) and rules.cell_blocked((2, 2)) and rules.cell_blocked((8, 0))
+    assert not rules.cell_blocked((4, 4))
+    assert rules.blocking_reason((6, 4)) == "(6,4) is inside restricted zone R1"
+    assert not rules.segment_clear((4, 5), (6, 3))   # 45-degree line clips R1 at a corner
+    assert rules.segment_clear((0, 0), (7, 0))
+    assert rules.battery_ok((6, 6), 12 + 20) and not rules.battery_ok((6, 6), 12 + 19)
+    # Without a no_fly_zone contract, zones are not blocked (obstacles and the map edge always are).
+    assert not SafetyRules(grid, DroneConfig(), []).cell_blocked((5, 3))
