@@ -284,6 +284,14 @@ class Grid(BaseModel):
         data = self.model_dump()
         return Grid.from_dict({**data, "restricted_zones": [*data["restricted_zones"], region.model_dump()]})
 
+    def without_restricted_zone(self, zone_id: str) -> "Grid":
+        """A copy of this grid with restricted zone `zone_id` removed (a zone opened mid-mission)."""
+        if zone_id not in self.zone_ids:
+            raise ValueError(f"there is no restricted zone {zone_id!r} to remove")
+        data = self.model_dump()
+        zones = [z for z in data["restricted_zones"] if z["id"] != zone_id]
+        return Grid.from_dict({**data, "restricted_zones": zones})
+
     # ------------------------------------------------------------------ display
 
     def render(self, path: Iterable[Position] = ()) -> str:
