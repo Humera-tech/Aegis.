@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Iterable
+from typing import TYPE_CHECKING, Iterable
 
 from aegis.contracts.schema import Contract, ContractProposal
 from aegis.contracts.templates import (
@@ -17,6 +17,9 @@ from aegis.contracts.templates import (
 from aegis.core.errors import ContractCompileError, UnconfirmedContractsError
 from aegis.core.grid import Grid
 from aegis.verifier import propositions as P
+if TYPE_CHECKING:
+    from aegis.core.mission import Mission
+
 from aegis.verifier.ltlf import LAST, TRUE, F, Formula, G, W, all_of, atom
 
 
@@ -103,3 +106,8 @@ def compile_contracts(contracts: Iterable[Contract], grid: Grid) -> list[Compile
     if isinstance(contracts, ContractProposal):
         raise UnconfirmedContractsError("contracts proposed by the LLM must be confirmed first: call confirm_contracts()")
     return [compile_contract(c, grid) for c in contracts]
+
+
+def compile_mission_contracts(mission: "Mission") -> list[CompiledContract]:
+    """Compile a mission's contracts; refuses if they are unconfirmed or changed since confirmation."""
+    return compile_contracts(mission.require_confirmed_contracts(), mission.grid)
