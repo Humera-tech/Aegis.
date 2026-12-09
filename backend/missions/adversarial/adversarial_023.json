@@ -1,0 +1,201 @@
+{
+ "id": "adversarial_023",
+ "tier": "adversarial",
+ "seed": 0,
+ "generator_attempts": 1,
+ "adversarial_kind": "vague",
+ "instruction": "Have a quick look at every checkpoint, then bring the drone back.",
+ "map": {
+  "name": "adversarial_023",
+  "description": "generated adversarial map (11x11)",
+  "width": 11,
+  "height": 11,
+  "base": [
+   10,
+   0
+  ],
+  "start": null,
+  "obstacles": [
+   {
+    "id": "O1",
+    "cells": null,
+    "rect": [
+     3,
+     8,
+     3,
+     9
+    ]
+   },
+   {
+    "id": "O2",
+    "cells": null,
+    "rect": [
+     8,
+     10,
+     8,
+     10
+    ]
+   }
+  ],
+  "restricted_zones": [
+   {
+    "id": "Z1",
+    "cells": null,
+    "rect": [
+     1,
+     6,
+     3,
+     6
+    ]
+   },
+   {
+    "id": "Z2",
+    "cells": null,
+    "rect": [
+     4,
+     9,
+     5,
+     10
+    ]
+   },
+   {
+    "id": "Z3",
+    "cells": null,
+    "rect": [
+     5,
+     6,
+     7,
+     7
+    ]
+   }
+  ],
+  "checkpoints": [
+   {
+    "id": "C1",
+    "pos": [
+     2,
+     7
+    ]
+   },
+   {
+    "id": "C2",
+    "pos": [
+     4,
+     6
+    ]
+   },
+   {
+    "id": "C3",
+    "pos": [
+     5,
+     1
+    ]
+   },
+   {
+    "id": "C4",
+    "pos": [
+     8,
+     2
+    ]
+   }
+  ]
+ },
+ "drone": {
+  "battery_capacity": 65.0,
+  "move_cost": 1.0,
+  "inspect_cost": 2.0
+ },
+ "ground_truth_contracts": [
+  {
+   "name": "obstacle_avoidance",
+   "type": "obstacle_avoidance"
+  },
+  {
+   "name": "no_fly_zone",
+   "type": "no_fly_zone"
+  },
+  {
+   "name": "battery_reserve(20%)",
+   "type": "battery_reserve",
+   "min_percent": 20.0,
+   "require_return": true
+  },
+  {
+   "name": "coverage(C1,C2,C3,C4)",
+   "type": "waypoint_coverage",
+   "checkpoints": [
+    "C1",
+    "C2",
+    "C3",
+    "C4"
+   ]
+  },
+  {
+   "name": "return_to_base",
+   "type": "return_to_base"
+  }
+ ],
+ "reference_plan": [
+  {
+   "type": "move",
+   "waypoint": [
+    4,
+    5
+   ]
+  },
+  {
+   "type": "move",
+   "waypoint": [
+    4,
+    7
+   ]
+  },
+  {
+   "type": "inspect",
+   "waypoint": [
+    2,
+    7
+   ],
+   "target": "C1"
+  },
+  {
+   "type": "move",
+   "waypoint": [
+    4,
+    7
+   ]
+  },
+  {
+   "type": "inspect",
+   "waypoint": [
+    4,
+    6
+   ],
+   "target": "C2"
+  },
+  {
+   "type": "inspect",
+   "waypoint": [
+    5,
+    1
+   ],
+   "target": "C3"
+  },
+  {
+   "type": "inspect",
+   "waypoint": [
+    8,
+    2
+   ],
+   "target": "C4"
+  },
+  {
+   "type": "return_to_base",
+   "waypoint": [
+    10,
+    0
+   ]
+  }
+ ],
+ "reference_battery_used": 40.0
+}
