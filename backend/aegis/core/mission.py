@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import uuid
 from enum import Enum
+from typing import Iterable
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, computed_field
 
 from aegis.contracts.schema import Contract, ContractProposal, ContractSet
+from aegis.core.errors import UnconfirmedContractsError
 from aegis.core.grid import Grid
 from aegis.core.plan import Plan
 from aegis.core.state import DroneConfig
@@ -32,7 +36,11 @@ class Mission(BaseModel):
     grid: Grid
     drone: DroneConfig = Field(default_factory=DroneConfig)
     contracts: list[Contract] = Field(default_factory=list)
-    contracts_confirmed: bool = False
+    confirmed_contracts_hash: str | None = Field(
+        default=None,
+        description="contracts_hash() at the moment the operator confirmed. Any later change to "
+        "`contracts` (replace, append, edit in place) makes it stale.",
+    )
     status: MissionStatus = MissionStatus.DRAFT
     plans: list[Plan] = Field(default_factory=list)
 
@@ -40,10 +48,35 @@ class Mission(BaseModel):
     def current_plan(self) -> Plan | None:
         return self.plans[-1] if self.plans else None
 
-    def propose_contracts(self, proposal: "ContractProposal") -> None:
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def contracts_confirmed(self) -> bool:
+        """True only if the operator confirmed exactly the contracts the mission has now."""
+        return self.confirmed_contracts_hash is not None and self.confirmed_contracts_hash == self.contracts_hash()
+
+    def contracts_hash(self) -> str:
+        return contracts_hash(self.contracts)
+
+    def require_confirmed_contracts(self) -> list[Contract]:
+        """The contracts, if confirmed and unchanged since; otherwise UnconfirmedContractsError.
+
+        The compiler, verifier, planner and repair loop call this before using a mission's contracts.
+        """
+        if self.confirmed_contracts_hash is None:
+            raise UnconfirmedContractsError(
+                f"mission {self.id}: contracts are not confirmed yet; call mission.confirm_contracts() first"
+            )
+        if self.confirmed_contracts_hash != self.contracts_hash():
+            raise UnconfirmedContractsError(
+                f"mission {self.id}: contracts changed after they were confirmed; "
+                "they must be confirmed again (mission.confirm_contracts())"
+            )
+        return list(self.contracts)
+
+    def propose_contracts(self, proposal: ContractProposal) -> None:
         """Attach LLM-proposed contracts. They stay unconfirmed until confirm_contracts()."""
         self.contracts = list(proposal.proposed)
-        self.contracts_confirmed = False
+        self.confirmed_contracts_hash = None
         self.status = MissionStatus.DRAFT
 
     def confirm_contracts(self, edited: list[Contract] | None = None) -> None:
@@ -52,7 +85,7 @@ class Mission(BaseModel):
             self.contracts = list(ContractSet(contracts=list(edited)).contracts)
         else:
             ContractSet(contracts=self.contracts)  # re-check, e.g. unique names
-        self.contracts_confirmed = True
+        self.confirmed_contracts_hash = self.contracts_hash()
         if self.status == MissionStatus.DRAFT:
             self.status = MissionStatus.CONTRACTS_CONFIRMED
 
@@ -64,3 +97,9 @@ class Mission(BaseModel):
         if self.status in (MissionStatus.DRAFT, MissionStatus.CONTRACTS_CONFIRMED, MissionStatus.VERIFIED):
             self.status = MissionStatus.PLANNED
         return stored
+
+
+def contracts_hash(contracts: Iterable[Contract]) -> str:
+    """SHA-256 of the contracts' canonical JSON (order matters, names and parameters included)."""
+    canonical = json.dumps([c.model_dump(mode="json") for c in contracts], sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
