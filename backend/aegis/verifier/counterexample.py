@@ -20,6 +20,12 @@ from aegis.core.trace import ExecutionTrace
 
 WELL_FORMED = "well_formed"  # contract name/type used for structural problems in the plan itself
 
+# `issue` codes of well_formed counterexamples.
+WAYPOINT_OUT_OF_BOUNDS = "waypoint_out_of_bounds"
+INSPECT_WRONG_CELL = "inspect_wrong_cell"
+UNKNOWN_CHECKPOINT = "unknown_checkpoint"
+RETURN_NOT_AT_BASE = "return_not_at_base"
+
 
 class Counterexample(BaseModel):
     """Why a plan breaks one contract, pinned to the first state where it goes wrong."""
@@ -28,6 +34,11 @@ class Counterexample(BaseModel):
 
     contract_name: str
     contract_type: str = Field(description="A ContractType value, or 'well_formed'.")
+    issue: str | None = Field(
+        default=None,
+        description="For well_formed: waypoint_out_of_bounds | inspect_wrong_cell | unknown_checkpoint | "
+        "return_not_at_base. None for contract violations.",
+    )
     formula: str | None = Field(default=None, description="The LTLf formula that evaluated to false.")
     step_index: int | None = Field(
         description="Plan step (0-based) that broke the rule. None when no single step is to blame "
@@ -138,6 +149,7 @@ def build_counterexample(
     reason: str,
     localized: bool = True,
     first_step: int = 0,
+    issue: str | None = None,
 ) -> Counterexample:
     state = trace[trace_index]
     step = state.step if localized else None
@@ -145,6 +157,7 @@ def build_counterexample(
     return Counterexample(
         contract_name=contract_name,
         contract_type=contract_type,
+        issue=issue,
         formula=formula,
         step_index=step,
         trace_index=trace_index,
