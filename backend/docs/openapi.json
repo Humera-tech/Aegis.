@@ -1141,6 +1141,11 @@
             "title": "Change",
             "description": "added | modified | dropped"
           },
+          "kind": {
+            "type": "string",
+            "title": "Kind",
+            "description": "tightening (stricter: e.g. a closed zone added; recorded, no review needed) | relaxation (something is no longer checked: a checkpoint dropped, coverage or ordering removed, a zone removed; the operator should review it)"
+          },
           "what": {
             "type": "string",
             "title": "What",
@@ -1241,13 +1246,14 @@
           "tick",
           "contract_name",
           "change",
+          "kind",
           "what",
           "why",
           "original",
           "adapted"
         ],
         "title": "ContractAdaptation",
-        "description": "One mid-flight change to the contracts the monitor checks against. The mission's confirmed\ncontracts (and their hash) are never modified: these are runtime adaptations, recorded so the\noperator can review them after the flight."
+        "description": "One mid-flight change to the contracts the monitor checks against. The mission's confirmed\ncontracts (and their hash) are never modified: these are runtime adaptations, all recorded.\nOnly RELAXATIONS (something the operator asked for is no longer checked) need operator review;\ntightenings (e.g. a newly closed zone is avoided too) only make the mission safer."
       },
       "ContractCheck": {
         "properties": {
@@ -3054,7 +3060,7 @@
           "operator_review_needed": {
             "type": "boolean",
             "title": "Operator Review Needed",
-            "description": "Contracts were adapted mid-flight; the operator should review them."
+            "description": "A contract was RELAXED mid-flight (a checkpoint dropped, coverage or ordering no longer checked, a zone removed); the operator should review it. Tightenings (e.g. a newly closed zone avoided) are listed but do not set it."
           },
           "executed": {
             "items": {
@@ -3276,12 +3282,24 @@
           "contract_adaptations": {
             "type": "integer",
             "title": "Contract Adaptations",
-            "description": "Number of mid-flight contract adaptations."
+            "description": "Number of mid-flight contract adaptations (both kinds)."
+          },
+          "contract_tightenings": {
+            "type": "integer",
+            "title": "Contract Tightenings",
+            "description": "Adaptations that made a contract stricter (no review needed).",
+            "default": 0
+          },
+          "contract_relaxations": {
+            "type": "integer",
+            "title": "Contract Relaxations",
+            "description": "Adaptations that stopped checking something.",
+            "default": 0
           },
           "operator_review_needed": {
             "type": "boolean",
             "title": "Operator Review Needed",
-            "description": "True if any contract was adapted mid-flight."
+            "description": "True if any contract was RELAXED mid-flight (tightenings alone do not set it)."
           },
           "message": {
             "type": "string",
