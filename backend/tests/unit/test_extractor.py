@@ -171,3 +171,69 @@ def test_proposal_round_trips_through_json(grid):
     proposal = extractor(VALID)[0].extract(INSTRUCTION, grid).proposal
     again = ContractProposal.model_validate_json(proposal.model_dump_json())
     assert again == proposal and again.confirmed is False
+
+
+# ----------------------------------------------------------------------------- confirmation hash
+
+
+def _confirmed_mission(grid) -> Mission:
+    m = Mission(instruction=INSTRUCTION, grid=grid, contracts=[NoFlyZone(), ReturnToBase()])
+    m.confirm_contracts()
+    return m
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda m: setattr(m, "contracts", [NoFlyZone()]),                    # replace the list
+        lambda m: m.contracts.append(WaypointCoverage()),                  # append in place
+        lambda m: m.contracts.__setitem__(0, NoFlyZone(zones=["R1"])),     # edit an item in place
+        lambda m: m.contracts.reverse(),                                   # reorder
+        lambda m: m.contracts.pop(),                                       # remove
+    ],
+    ids=["replace", "append", "edit", "reorder", "remove"],
+)
+def test_any_change_after_confirmation_blocks_compiler_verifier_and_planner(grid, change):
+    from aegis.contracts.compiler import compile_mission_contracts
+    from aegis.planner.llm_planner import LLMPlanner
+
+    m = _confirmed_mission(grid)
+    confirmed_hash = m.confirmed_contracts_hash
+    assert m.contracts_confirmed and compile_mission_contracts(m) and Verifier.for_mission(m)
+
+    change(m)
+    assert m.contracts_confirmed is False
+    assert m.confirmed_contracts_hash == confirmed_hash  # the stored hash is untouched; it is just stale
+    fake = FakeLLM([])
+    with pytest.raises(UnconfirmedContractsError, match="changed after they were confirmed"):
+        compile_mission_contracts(m)
+    with pytest.raises(UnconfirmedContractsError, match="changed after they were confirmed"):
+        Verifier.for_mission(m)
+    with pytest.raises(UnconfirmedContractsError, match="changed after they were confirmed"):
+        LLMPlanner(fake).plan_for_mission(m)
+    assert fake.calls == []  # the LLM was never asked
+
+    m.confirm_contracts()  # operator confirms the new set
+    assert m.contracts_confirmed and Verifier.for_mission(m)
+
+
+def test_never_confirmed_mission_is_refused(grid):
+    m = Mission(instruction=INSTRUCTION, grid=grid, contracts=[NoFlyZone()])
+    with pytest.raises(UnconfirmedContractsError, match="not confirmed yet"):
+        Verifier.for_mission(m)
+
+
+def test_confirmation_survives_json_round_trip_but_not_tampering(grid):
+    m = _confirmed_mission(grid)
+    data = json.loads(m.model_dump_json())
+    assert data["contracts_confirmed"] is True and len(data["confirmed_contracts_hash"]) == 64
+    assert Mission.model_validate(data).contracts_confirmed is True
+    data["contracts"][0] = {"type": "no_fly_zone", "zones": ["R1"]}   # edited in storage
+    assert Mission.model_validate(data).contracts_confirmed is False
+    data["contracts_confirmed"] = True                                 # a stored flag cannot force it
+    assert Mission.model_validate(data).contracts_confirmed is False
+
+
+def test_reconfirming_identical_contracts_gives_the_same_hash(grid):
+    a, b = _confirmed_mission(grid), _confirmed_mission(grid)
+    assert a.confirmed_contracts_hash == b.confirmed_contracts_hash
