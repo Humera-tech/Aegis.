@@ -64,3 +64,31 @@ class ContractExtractionError(LLMOutputError):
 
 class UnconfirmedContractsError(ContractError):
     """Contracts proposed by the LLM were used before an operator confirmed them."""
+
+
+class RepairGenerationError(LLMOutputError):
+    """The LLM repairer could not produce well-formed replacement steps."""
+
+
+class RepairError(AegisError):
+    """One repair attempt could not be carried out (it counts as a failed attempt)."""
+
+
+class RepairWindowError(RepairError):
+    """Dependency analysis found no window that could fix the violation."""
+
+
+class SearchFailed(RepairError):
+    """A* found no route that respects the contracts. Nothing partial is returned."""
+
+
+class SpliceRejected(RepairError):
+    """A replacement would change, remove or reorder a locked step."""
+
+
+class ScenarioError(AegisError):
+    """A runtime scenario file (missions/runtime_events) is malformed or does not fit its map."""
+
+
+class PlanNotReadyError(AegisError):
+    """A mission has no plan yet, or its current plan does not pass verification, so it cannot fly."""
