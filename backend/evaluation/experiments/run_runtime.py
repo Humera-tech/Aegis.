@@ -79,8 +79,8 @@ def random_event(rng: random.Random, m: EvalMission, nominal: RuntimeRun, k: int
 
 def _preexisting(reason: str, scenario: Scenario) -> bool:
     """The detection blames an obstacle/zone that was on the map before take-off (not one an event
-    added). Used to separate false alarms caused by the event from those caused by re-checking the
-    rest of the current leg from the drone's mid-leg cell (see docs/experiments.md)."""
+    added). Kept to show that the mid-leg re-check defect (fixed: docs/runtime.md, "What the
+    re-check covers") no longer produces false alarms."""
     ids = [r.id for r in scenario.grid.obstacles] + [z.id for z in scenario.grid.restricted_zones]
     return any(f" {i} at " in reason for i in ids)
 
@@ -104,6 +104,7 @@ def fly(scenario: Scenario, run_id: str, source: str, tier: str, event_type: str
             "repair_triggered": mt.repair_triggered, "repair_success": mt.repair_success,
             "repair_methods": mt.repair_methods, "repair_llm_calls": mt.repair_llm_calls,
             "operator_review_needed": mt.operator_review_needed, "contract_adaptations": mt.contract_adaptations,
+            "contract_tightenings": mt.contract_tightenings, "contract_relaxations": mt.contract_relaxations,
             "would_violate_unmonitored": would_violate, "ticks": mt.ticks,
             "first_detection_contract": first.contract_type if first else "",
             "first_detection_reason": first.reason if first else "",
