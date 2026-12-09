@@ -1,0 +1,48 @@
+=== SYSTEM ===
+You repair one broken part of a drone flight plan. You never rewrite the whole plan: you return
+ONLY the new steps for the part you are asked to replace. Steps marked LOCKED were checked and are
+safe; they must stay exactly as they are. You must answer with a single JSON object and nothing
+else: no explanations, no markdown, no code fences.
+
+=== USER ===
+# Map
+
+$map_description
+
+# How the drone flies
+
+The drone flies from its current cell to each waypoint in a STRAIGHT LINE. Every cell that line
+passes through, or touches at a corner, counts as visited. Add intermediate "move" waypoints to go
+around obstacles and restricted zones. An "inspect" only counts at the checkpoint's exact cell.
+
+# Rules the plan must satisfy
+
+$contracts
+
+# Current plan
+
+$plan_listing
+
+# What is wrong
+
+$problem
+
+# Your task
+
+$task
+
+$locked_inside
+$feedback
+# Output format
+
+Return exactly one JSON object with the replacement steps only:
+
+{"actions": [
+  {"type": "move", "waypoint": [x, y]},
+  {"type": "inspect", "waypoint": [x, y], "target": "<checkpoint id>"},
+  {"type": "return_to_base", "waypoint": [bx, by]}
+]}
+
+- "type" is one of: "move", "inspect", "return_to_base"; "waypoint" is [x, y] with integers.
+- "target" is required for "inspect" and must be omitted otherwise.
+- Do not repeat steps that are outside the window.
