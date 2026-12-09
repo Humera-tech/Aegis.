@@ -1,0 +1,8 @@
+# Verification and repair settings.
+
+repair:
+  max_attempts: 3          # repair attempts per violation before REJECTED; allowed range 3-5
+  max_total_attempts: 12   # hard cap over all violations of one plan (guards against ping-pong)
+  widen_after_failures: 2  # after this many failed attempts on the same violation, widen the window
+                           # by one step on each side (and by one more after each further failure)
+  record_path: data/repair_logs/repairs.jsonl   # one JSON line per repair run; null to disable
