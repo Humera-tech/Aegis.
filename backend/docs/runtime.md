@@ -42,16 +42,51 @@ Scenario files live in `missions/runtime_events/*.json`. Unknown keys are reject
 
 ## Monitor (approach `aegis`)
 
-The monitor keeps its own world model, built from the events it observes. It re-verifies the remaining plan from the drone's current state with `Verifier.verify(remaining, initial=state, first_step=k)`. It does this at three moments:
+The monitor keeps its own world model, built from the events it observes. It re-verifies the remaining plan from the drone's current state with `Verifier.verify(remaining, initial=state, first_step=k, head=sim.head_progress)`. It does this at three moments:
 - before take-off;
 - after every completed step;
 - immediately when an event fires.
 
 What happens next depends on the result:
-- **The check passes.** Nothing changes, so an event that doesn't touch the remaining plan never triggers a repair. The current leg is re-committed from the current cell, so the drone flies exactly what was just verified.
+- **The check passes.** Nothing changes: the drone carries on along the leg it is already on, which is exactly what was just checked. An event that doesn't touch the remaining plan never triggers a repair.
 - **The check fails.** It is recorded as a detection:
   - `detection_lead_ticks`: the number of ticks until the drone would reach the violating state. 1 or more means it was caught before getting there.
   - `detection_lead_steps`: the violating step minus the last completed step. 1 means the violation is in the step in progress or the next step.
+
+### What the re-check covers: the drone's real path
+
+The monitor must check exactly the cells the drone will fly, no more and no fewer. Mid-leg, those are the rest of the current leg's ORIGINAL line, not a new straight line from the drone's current cell. A new line from a mid-leg cell can cut a different corner. For example, the leg (0,0) -> (1,2) flies (0,1), (1,1), (1,2), but a line from (0,1) to (1,2) clips the corner of (0,2).
+
+One function decides "the remaining path from here", and both sides use it: `trace_builder.remaining_path(position, actions, head)`.
+- The simulator (`GridSimulator`) lays out every leg with it, and reports its progress through the current action as `head_progress`. That progress has two parts:
+  - `leg`: the original line's cells still to fly;
+  - `phase`: `fly`, `arrive` (the zero-length arrival tick is still to come) or `inspect` (only the inspection is left).
+- The verifier replays the remaining plan with the same function and the same `head`. The first action continues the original leg; every later action is a straight line, as before.
+
+Only a repair changes the path. The repaired plan is verified from the current cell with no `head`, so its first action is a new straight line from here. `sim.load_plan(new_plan)` then flies exactly that line.
+
+`tests/unit/test_remaining_path.py` checks, on random plans stopped at random ticks (mid-leg, on arrival and before an inspection), that the verifier's trace from that point is, state for state, what the simulator then flies. It also covers the runs that used to be false alarms.
+
+Before this was fixed, the re-check drew a new line from the current cell. In the runtime experiment that caused 17 false alarms in 611 runs (`evaluation/results/run_runtime/before_monitor_fix/`).
+
+## Contract adaptations and operator review
+
+When the world changes, the contracts the monitor checks are adapted (`runtime_contracts`). The mission's confirmed contracts and their hash are never changed. Every adaptation is recorded as a `ContractAdaptation`:
+- `change`: `added`, `modified` or `dropped`;
+- `what` changed and `why`;
+- the `original` and `adapted` contract;
+- `kind`, which is one of:
+
+| `kind` | Examples | Sets `operator_review_needed` |
+|---|---|---|
+| `tightening`: stricter, so only safer | A zone closes and is added to the no-fly list, or a `runtime_no_fly` contract is added | no (recorded only) |
+| `relaxation`: something the operator asked for is no longer checked | A checkpoint is skipped (coverage no longer requires it, the order is shortened or dropped); a zone opens and is removed from a no-fly list; the return-to-base fallback stops checking coverage and ordering | **yes** |
+
+A `modified` no-fly contract is a tightening only if its zone list only grew. Any other modification, including one the rules don't foresee, counts as a relaxation, so it always gets reviewed.
+
+`repair_triggered` is a separate flag:
+- A closed zone that forces a detour is `repair_triggered: true`, `operator_review_needed: false`.
+- A skipped checkpoint is `repair_triggered: true`, `operator_review_needed: true`.
 
 ## Resume (`runtime/resume.py`)
 
@@ -75,6 +110,7 @@ A collision, leaving the map, or an empty battery ends the flight (`crashed`). Z
 
 - **Detection:** `violation_detected`, `detection_lead_ticks`, `detection_lead_steps`.
 - **Repair:** `repairs_triggered`, `repair_success`, `repair_methods` (`search`, `llm` or `fallback_astar`), `repair_attempts`, `repair_llm_calls`, `repair_latency_s`.
+- **Adaptations:** `contract_adaptations` (all), `contract_tightenings`, `contract_relaxations`, `operator_review_needed` (set by relaxations only), and `repair_triggered`.
 - **Outcome:** `outcome` (`completed`, `partial`, `returned_to_base`, `holding`, `crashed` or `not_started`) and `operator_needed`.
 - **Checkpoints:** `checkpoints_planned`, `checkpoints_done`, and `checkpoints_skipped` (each with its reason).
 - **Violations:** `actual_violations` and `actual_violation_kinds`.
