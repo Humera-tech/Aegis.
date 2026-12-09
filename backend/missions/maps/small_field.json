@@ -1,0 +1,17 @@
+{
+  "name": "small_field",
+  "description": "8x8 open field: one building, one no-fly zone, two checkpoints. Used by the unit tests.",
+  "width": 8,
+  "height": 8,
+  "base": [0, 0],
+  "obstacles": [
+    {"id": "O1", "rect": [2, 2, 3, 3]}
+  ],
+  "restricted_zones": [
+    {"id": "R1", "rect": [5, 3, 6, 4]}
+  ],
+  "checkpoints": [
+    {"id": "C1", "pos": [1, 6]},
+    {"id": "C2", "pos": [6, 6]}
+  ]
+}

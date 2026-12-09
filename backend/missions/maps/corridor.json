@@ -1,0 +1,18 @@
+{
+  "name": "corridor",
+  "description": "15x5 map split by a wall with one gap; the far checkpoint is battery-tight with a small battery.",
+  "width": 15,
+  "height": 5,
+  "base": [0, 2],
+  "start": [0, 2],
+  "obstacles": [
+    {"id": "WALL", "cells": [[7, 0], [7, 1], [7, 3], [7, 4]]}
+  ],
+  "restricted_zones": [
+    {"id": "R1", "rect": [10, 0, 11, 1]}
+  ],
+  "checkpoints": [
+    {"id": "NEAR", "pos": [4, 2]},
+    {"id": "FAR", "pos": [14, 2]}
+  ]
+}
