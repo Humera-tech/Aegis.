@@ -19,7 +19,7 @@ class StateStatus(str, Enum):
 class DroneConfig(BaseModel):
     """Battery model. One move (one cell) costs `move_cost`, one inspection costs `inspect_cost`."""
 
-    model_config = ConfigDict(frozen=True)
+    model_config = ConfigDict(frozen=True, extra="forbid")
 
     battery_capacity: float = Field(default=100.0, gt=0)
     initial_battery: float | None = Field(default=None, ge=0, description="Defaults to full capacity.")
