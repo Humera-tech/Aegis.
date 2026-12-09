@@ -135,11 +135,8 @@ class LLMPlanner:
 
     def plan_for_mission(self, mission: Mission, run_id: str | None = None) -> PlanningResult:
         """Plan for a mission whose contracts the operator has confirmed; stores the new plan version."""
-        if not mission.contracts_confirmed:
-            raise UnconfirmedContractsError(
-                f"mission {mission.id}: contracts are not confirmed yet; call mission.confirm_contracts() first"
-            )
-        result = self.plan(mission.instruction, mission.grid, mission.contracts, mission.drone, run_id=run_id)
+        contracts = mission.require_confirmed_contracts()
+        result = self.plan(mission.instruction, mission.grid, contracts, mission.drone, run_id=run_id)
         stored = mission.add_plan(result.plan)
         return result.model_copy(update={"plan": stored})
 
